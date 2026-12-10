@@ -6,6 +6,7 @@ import { db } from '../lib/db';
 import { albumKey, formatTime } from '../lib/text';
 import { Cover, SortableList, useTrackMenu } from './components';
 import { useLibrary, usePlayer, usePlayerTime } from './hooks';
+import { LyricsPanel } from './lyricsView';
 import { useShell } from './shell';
 import * as Icon from './icons';
 
@@ -73,8 +74,8 @@ export function NowPlaying() {
   }, [nowPlaying]);
 
   const live = track ? byId.get(track.id) ?? track : null;
-  // undefined while loading, '' when the file has no lyrics
-  const lyrics = useLiveQuery(async () => (track ? (await db.lyrics.get(track.id))?.text ?? '' : ''), [track?.id]);
+  // undefined while loading, null when the song has no lyrics
+  const lyrics = useLiveQuery(async () => (track ? (await db.lyrics.get(track.id)) ?? null : null), [track?.id]);
   const [showLyrics, setShowLyrics] = useState(() => readFlag(LYRICS_KEY));
   const toggleLyrics = () => {
     setShowLyrics((v) => {
@@ -107,7 +108,7 @@ export function NowPlaying() {
             <button className="icon-btn" aria-label="More" onClick={() => menu(live)}><Icon.More /></button>
           </div>
           {showLyrics ? (
-            <LyricsPanel text={lyrics} />
+            <LyricsPanel lyrics={lyrics} track={live} />
           ) : (
             <div className="now-art" onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}>
               <Cover id={live.coverId} size="full" label={live.album} className={playing ? 'playing' : ''} />
@@ -165,26 +166,6 @@ function writeFlag(key: string, on: boolean) {
   } catch {
     /* ignore */
   }
-}
-
-function LyricsPanel({ text }: { text: string | undefined }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    ref.current?.scrollTo({ top: 0 });
-  }, [text]);
-  return (
-    <div className="now-lyrics" ref={ref}>
-      {text === undefined ? null : text ? (
-        <p className="lyrics-text">{text}</p>
-      ) : (
-        <div className="lyrics-empty">
-          <Icon.Lyrics size={32} />
-          <p>No lyrics in this song's file.</p>
-          <p className="small">Lyrics show up here when they're embedded in the file's tags.</p>
-        </div>
-      )}
-    </div>
-  );
 }
 
 export function QueueSheet() {

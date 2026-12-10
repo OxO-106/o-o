@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie';
 import type { Track } from './library';
+import type { SyncedLine } from './lrc';
 
 export interface Cover {
   id: string; // sha-1 of the original image bytes
@@ -31,6 +32,10 @@ export interface StoredBlob {
 export interface Lyrics {
   id: string; // track id
   text: string;
+  /** Time-synced lines, when available. */
+  synced?: SyncedLine[];
+  /** Where they came from: the song's tags, a .lrc file, or an online search. */
+  source?: 'embedded' | 'lrc' | 'online';
 }
 
 export const db = new Dexie('o-o') as Dexie & {

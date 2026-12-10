@@ -234,9 +234,26 @@ audio { display: none; }
 
 /* ---------- lyrics ---------- */
 .now-lyrics { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; margin: 12px -24px 8px; padding: 8px 24px 24px; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 32px), transparent); }
-.lyrics-text { margin: 0; white-space: pre-wrap; font-size: 22px; font-weight: 700; line-height: 1.45; color: rgba(255,255,255,.92); -webkit-user-select: text; user-select: text; }
 .lyrics-empty { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; color: rgba(255,255,255,.6); }
 .lyrics-empty p { margin: 4px 0; }
 .now-foot { gap: 4px; }
 .row-flex { display: flex; align-items: center; gap: 8px; }
 .spinner.small { width: 16px; height: 16px; border-width: 2px; }
+.lyrics-plain { display: flex; flex-direction: column; gap: 2px; }
+.lyric-line { font-size: 22px; font-weight: 700; line-height: 1.45; color: rgba(255,255,255,.92); -webkit-user-select: text; user-select: text; }
+.lyric-line.blank { height: 16px; }
+.lyrics-synced { display: flex; flex-direction: column; gap: 4px; padding: 30% 0 45%; }
+.synced-line { display: block; width: 100%; padding: 6px 0; color: rgba(255,255,255,.38); transition: color .25s, transform .25s; transform-origin: left center; }
+.synced-line .lyric-line { color: inherit; -webkit-user-select: none; user-select: none; }
+.synced-line.past { color: rgba(255,255,255,.5); }
+.synced-line.active { color: #fff; transform: scale(1.03); }
+.lyric-gap { font-size: 20px; }
+.lyrics-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 24px; font-size: 13px; color: rgba(255,255,255,.5); }
+.lyrics-empty .pill { margin-top: 12px; }
+.lyrics-search { display: flex; flex-direction: column; }
+.lyrics-search .search-box { margin: 0 0 8px; background: rgba(255,255,255,.12); color: rgba(255,255,255,.7); }
+.lyrics-search .list { margin: 0 -24px; }
+.lyrics-hit { padding-left: 24px; padding-right: 16px; }
+.lyrics-dim { color: rgba(255,255,255,.55); }
+.badge-pill { flex-shrink: 0; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 10px; background: rgba(255,255,255,.12); color: rgba(255,255,255,.7); }
+.badge-pill.on { background: var(--accent); color: #000; }

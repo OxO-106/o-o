@@ -31,6 +31,7 @@ export function ImportScreen() {
       const r = await importFiles(files, setProgress);
       setResult(r);
       if (r.added) toast(`Imported ${r.added} songs`);
+      else if (r.lyricsMatched) toast(`Attached ${r.lyricsMatched} lyrics`);
     } catch (e) {
       toast(`Import failed: ${e instanceof Error ? e.message : e}`);
     } finally {
@@ -48,6 +49,10 @@ export function ImportScreen() {
         <p className="muted">
           Pick songs from the Files app (iCloud Drive, On My iPhone, Downloads). They're copied into o-o, so
           they play offline. Supported: MP3, M4A/AAC, ALAC, FLAC, WAV, AIFF — and .zip archives of them.
+        </p>
+        <p className="muted small">
+          Synced lyrics: include .lrc files. They attach to the song with the same file name (Song.flac + Song.lrc),
+          or by the title inside the .lrc. You can import .lrc files on their own later, too.
         </p>
         <div className="stack">
           <button className="pill accent wide" disabled={busy} onClick={() => filesRef.current?.click()}>
@@ -83,6 +88,13 @@ export function ImportScreen() {
             <strong>Done</strong>
             <div>{result.added} songs added</div>
             {result.duplicates > 0 && <div className="muted">{result.duplicates} already in your library (skipped)</div>}
+            {result.lyricsMatched > 0 && <div>{result.lyricsMatched} lyrics files attached</div>}
+            {result.lyricsUnmatched.length > 0 && (
+              <details>
+                <summary className="muted">{result.lyricsUnmatched.length} lyrics files matched no song</summary>
+                <ul className="small muted">{result.lyricsUnmatched.slice(0, 100).map((n, i) => <li key={i}>{n}</li>)}</ul>
+              </details>
+            )}
             {result.unsupported.length > 0 && (
               <details>
                 <summary className="muted">{result.unsupported.length} files not supported</summary>
@@ -262,8 +274,8 @@ function LyricsCard() {
     <section className="card col">
       <strong>Lyrics</strong>
       <div className="muted small">
-        {withLyrics} of {tracks.length} songs have lyrics. New imports are read automatically; scan to pick up lyrics
-        from songs imported before.
+        {withLyrics} of {tracks.length} songs have lyrics. Imports read lyrics from song files and matching .lrc
+        files; scan to pick up lyrics in songs imported before. Missing ones can be searched online from Now Playing.
       </div>
       {progress ? (
         <div className="row-flex">

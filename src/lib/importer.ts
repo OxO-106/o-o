@@ -4,9 +4,10 @@ import { parseBlob } from 'music-metadata';
 import { db } from './db';
 import { getAudio, putAudio, requestPersist } from './audioStore';
 import { extractLyrics } from './lyrics';
+import { matchLrc, parseLrc } from './lrc';
 import type { Track } from './library';
 import { UNKNOWN_ALBUM, UNKNOWN_ARTIST } from './library';
-import { baseName, dupKey, extOf, isAudioName, isZipName, mimeFor } from './text';
+import { baseName, dupKey, extOf, isAudioName, isLrcName, isZipName, mimeFor, normalize } from './text';
 
 export interface ImportProgress {
   processed: number;
@@ -19,6 +20,10 @@ export interface ImportResult {
   duplicates: number;
   unsupported: string[];
   failed: { name: string; error: string }[];
+  /** .lrc files attached to a song. */
+  lyricsMatched: number;
+  /** .lrc files with no single matching song. */
+  lyricsUnmatched: string[];
 }
 
 interface Item {
@@ -49,7 +54,7 @@ async function* zipEntries(file: File): AsyncGenerator<Item> {
   let failure: Error | null = null;
   const uz = new Unzip((entry) => {
     if (skipName(entry.name)) return;
-    if (!isAudioName(entry.name)) {
+    if (!isAudioName(entry.name) && !isLrcName(entry.name)) {
       // Report audio we can't play (ogg, wma…); silently ignore covers, text files, etc.
       if (OTHER_AUDIO.includes(extOf(entry.name))) ready.push({ name: entry.name, blob: new Blob([]) });
       return; // not started → not decompressed
@@ -80,7 +85,7 @@ async function* zipEntries(file: File): AsyncGenerator<Item> {
 async function* zipEntriesFallback(file: File): AsyncGenerator<Item> {
   const buf = new Uint8Array(await file.arrayBuffer());
   const files = await new Promise<Record<string, Uint8Array>>((res, rej) =>
-    unzipAll(buf, { filter: (f) => !skipName(f.name) && isAudioName(f.name) }, (err, out) => (err ? rej(err) : res(out))),
+    unzipAll(buf, { filter: (f) => !skipName(f.name) && (isAudioName(f.name) || isLrcName(f.name)) }, (err, out) => (err ? rej(err) : res(out))),
   );
   for (const [name, data] of Object.entries(files)) {
     yield { name, blob: new Blob([data as BlobPart], { type: mimeFor(extOf(name)) }) };
@@ -170,39 +175,71 @@ function probeDuration(blob: Blob): Promise<number> {
 }
 
 export async function importFiles(files: File[], onProgress: (p: ImportProgress) => void): Promise<ImportResult> {
-  const result: ImportResult = { added: 0, duplicates: 0, unsupported: [], failed: [] };
+  const result: ImportResult = {
+    added: 0, duplicates: 0, unsupported: [], failed: [], lyricsMatched: 0, lyricsUnmatched: [],
+  };
   let processed = 0;
   void requestPersist();
+  // Songs in this import by normalized file name, so "Song.lrc" finds "Song.flac".
+  const sameImport = new Map<string, string>();
+  const lrcFiles: Item[] = [];
 
   for await (const item of expand(files, (name, e) => result.failed.push({ name, error: String(e) }))) {
     processed++;
     const short = item.name.split('/').pop() ?? item.name;
     onProgress({ processed, added: result.added, current: short });
+    if (isLrcName(item.name)) {
+      lrcFiles.push(item);
+      continue;
+    }
     const ext = extOf(item.name);
     if (!isAudioName(item.name) || !browserCanPlay(ext)) {
       if (!skipName(item.name)) result.unsupported.push(short);
       continue;
     }
     try {
-      const outcome = await importOne(item.blob, ext, short);
-      if (outcome === 'added') result.added++;
+      const { status, id } = await importOne(item.blob, ext, short);
+      sameImport.set(normalize(baseName(short)), id);
+      if (status === 'added') result.added++;
       else result.duplicates++;
     } catch (e) {
       result.failed.push({ name: short, error: e instanceof Error ? e.message : String(e) });
     }
-  }  onProgress({ processed, added: result.added, current: '' });
+  }
+
+  if (lrcFiles.length) {
+    const tracks = await db.tracks.toArray();
+    for (const item of lrcFiles) {
+      const short = item.name.split('/').pop() ?? item.name;
+      try {
+        const lrc = parseLrc(await item.blob.text());
+        const id = matchLrc(baseName(short), lrc.meta, tracks, sameImport);
+        if (!id || !lrc.text) {
+          result.lyricsUnmatched.push(short);
+          continue;
+        }
+        await db.lyrics.put({ id, text: lrc.text, synced: lrc.lines.length ? lrc.lines : undefined, source: 'lrc' });
+        result.lyricsMatched++;
+      } catch (e) {
+        result.failed.push({ name: short, error: e instanceof Error ? e.message : String(e) });
+      }
+    }
+  }
+
+  onProgress({ processed, added: result.added, current: '' });
   return result;
 }
 
 /** Store one audio file as a track, reading its tags; missing tags fall back to the file name. */
-async function importOne(blob: Blob, ext: string, name: string): Promise<'added' | 'duplicate'> {
+async function importOne(blob: Blob, ext: string, name: string): Promise<{ status: 'added' | 'duplicate'; id: string }> {
   const meta = await parseBlob(blob, { skipPostHeaders: true });
   const c = meta.common;
   const title = c.title?.trim() || baseName(name);
   const artist = c.artist?.trim() || c.albumArtist?.trim() || UNKNOWN_ARTIST;
   const album = c.album?.trim() || UNKNOWN_ALBUM;
   const key = dupKey({ title, artist, album, size: blob.size });
-  if (await db.tracks.where('dupKey').equals(key).first()) return 'duplicate';
+  const existing = await db.tracks.where('dupKey').equals(key).first();
+  if (existing) return { status: 'duplicate', id: existing.id };
 
   const pic = c.picture?.[0];
   const coverId = pic ? await saveCover(pic.data, pic.format) : '';
@@ -233,11 +270,12 @@ async function importOne(blob: Blob, ext: string, name: string): Promise<'added'
     likedAt: 0,
     playCount: 0,
     lastPlayedAt: 0,
+    srcName: normalize(baseName(name)),
   };
   await db.tracks.add(track);
   const lyrics = extractLyrics(c.lyrics);
-  if (lyrics) await db.lyrics.put({ id, text: lyrics });
-  return 'added';
+  if (lyrics) await db.lyrics.put({ id, ...lyrics, source: 'embedded' });
+  return { status: 'added', id };
 }
 
 export interface LyricsScanResult {
@@ -258,9 +296,9 @@ export async function scanLyrics(onProgress: (done: number, total: number) => vo
       const blob = await getAudio(t.fileName);
       if (!blob) continue;
       const meta = await parseBlob(blob, { skipCovers: true, skipPostHeaders: true });
-      const text = extractLyrics(meta.common.lyrics);
-      if (text) {
-        await db.lyrics.put({ id: t.id, text });
+      const lyrics = extractLyrics(meta.common.lyrics);
+      if (lyrics) {
+        await db.lyrics.put({ id: t.id, ...lyrics, source: 'embedded' });
         found++;
       }
     } catch {

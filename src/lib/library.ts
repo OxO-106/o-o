@@ -21,6 +21,8 @@ export interface Track {
   likedAt: number;
   playCount: number;
   lastPlayedAt: number;
+  /** Original file name without extension, normalized; used to match .lrc files later. */
+  srcName?: string;
 }
 
 export interface Album {

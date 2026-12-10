@@ -18,6 +18,10 @@ export function isAudioName(name: string): boolean {
   return (AUDIO_EXTENSIONS as readonly string[]).includes(extOf(name));
 }
 
+export function isLrcName(name: string): boolean {
+  return extOf(name) === 'lrc';
+}
+
 export function isZipName(name: string): boolean {
   return extOf(name) === 'zip';
 }
