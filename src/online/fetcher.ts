@@ -53,9 +53,38 @@ export async function getText(url: string, signal: AbortSignal): Promise<string>
   return (await request(url, { signal })).text();
 }
 
-export async function getJson<T>(url: string, signal: AbortSignal): Promise<T> {
-  return (await request(url, { signal })).json() as Promise<T>;
+
+export async function getJson<T>(
+  url: string,
+  signal: AbortSignal
+): Promise<T> {
+  const response = await request(url, {
+    signal,
+    headers: {
+      Accept: 'application/json',
+    },
+  });
+
+  const body = await response.text();
+
+  try {
+    return JSON.parse(body) as T;
+  } catch {
+    const contentType =
+      response.headers.get('content-type') || 'unknown';
+
+    const preview = body
+      .replace(/\s+/g, ' ')
+      .slice(0, 180);
+
+    throw new FetchError(
+      `Monochrome returned invalid JSON. ` +
+      `Content-Type: ${contentType}. ` +
+      `Response: ${preview}`
+    );
+  }
 }
+
 
 /** Download with progress. */
 export async function getBlob(url: string, onProgress: (f: number) => void, signal: AbortSignal): Promise<Blob> {
