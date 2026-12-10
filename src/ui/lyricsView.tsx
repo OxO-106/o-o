@@ -78,7 +78,7 @@ function usePronunciation(
           setState({
             tokens: null,
             loading: false,
-            error: navigator.onLine ? "Couldn't load the pronunciation data" : 'Connect once to download the Japanese dictionary',
+            error: navigator.onLine ? '读音数据加载失败' : '需要联网一次来下载日语词典',
           });
         }
       });
@@ -105,13 +105,7 @@ function usePronunciation(
   return { lang, on, toggle, ...state };
 }
 
-const LANG_LABEL: Record<Lang, string> = { yue: 'Cantonese', ja: 'Japanese', other: '' };
 
-const SOURCE_LABEL: Record<NonNullable<Lyrics['source']>, string> = {
-  embedded: "From the song's file",
-  lrc: 'From a .lrc file',
-  online: 'From LRCLIB',
-};
 
 /** Labels for the Paper look, which is in Simplified Chinese. */
 const ZH = {
@@ -148,49 +142,38 @@ export function LyricsPanel({ lyrics, track }: { lyrics: Lyrics | null | undefin
       <div className="now-lyrics" ref={ref}>
         <div className="lyrics-empty">
           <Icon.Lyrics size={32} />
-          <p>{paper ? ZH.none : 'No lyrics for this song.'}</p>
-          <p className="small">{paper ? ZH.noneHint : "Lyrics show up here when they're in the song's file or in a matching .lrc file."}</p>
-          <button className="pill" onClick={() => setSearching(true)}><Icon.Search size={18} /> {paper ? ZH.search : 'Search online'}</button>
+          <p>{ZH.none}</p>
+          <p className="small">{ZH.noneHint}</p>
+          <button className="pill" onClick={() => setSearching(true)}><Icon.Search size={18} /> {ZH.search}</button>
         </div>
       </div>
     );
   }
+  // Lyrics are in Simplified Chinese and use column readings in both looks; only the buttons follow the look.
   return (
     <div className="now-lyrics" ref={ref}>
       {lyrics.synced?.length ? (
-        <SyncedLyrics lines={lyrics.synced} container={ref} tokens={pron.tokens} lang={pron.lang} columns={paper} />
+        <SyncedLyrics lines={lyrics.synced} container={ref} tokens={pron.tokens} lang={pron.lang} columns />
       ) : (
         <div className="lyrics-plain">
           {lineTexts.map((line, i) => (
-            <LyricLine key={i} text={line} tokens={pron.tokens?.[i]} lang={pron.lang} columns={paper} />
+            <LyricLine key={i} text={line} tokens={pron.tokens?.[i]} lang={pron.lang} columns />
           ))}
         </div>
       )}
       <div className="lyrics-foot">
-        {lyrics.source && <span>{(paper ? ZH.source : SOURCE_LABEL)[lyrics.source]}{lyrics.synced?.length ? (paper ? ZH.synced : ' · synced') : ''}</span>}
-        <button className="text-btn" onClick={() => setSearching(true)}>{paper ? ZH.search + ' →' : 'Search online'}</button>
+        {lyrics.source && <span>{ZH.source[lyrics.source]}{lyrics.synced?.length ? ZH.synced : ''}</span>}
+        <button className="text-btn" onClick={() => setSearching(true)}>{ZH.search} →</button>
       </div>
-      {pron.lang !== 'other' && paper && (
+      {pron.lang !== 'other' && (
         <div className="lyrics-foot">
           <span>
             {pron.lang === 'yue' ? ZH.yue : ZH.ja}
             {pron.loading && (pron.lang === 'ja' ? ZH.loadingDict : ZH.loading)}
             {pron.error && ` · ${pron.error}`}
           </span>
-          <button className={`pp-key ${pron.on ? '' : 'ghost'}`} aria-pressed={pron.on} onClick={pron.toggle}>
+          <button className={paper ? `pp-key ${pron.on ? '' : 'ghost'}` : 'text-btn'} aria-pressed={pron.on} onClick={pron.toggle}>
             {pron.lang === 'yue' ? (pron.on ? '关闭' : '开启') : pron.on ? '隐藏' : '显示'}
-          </button>
-        </div>
-      )}
-      {pron.lang !== 'other' && !paper && (
-        <div className="lyrics-foot">
-          <span>
-            {pron.lang === 'yue' ? 'Cantonese readings for this song' : `${LANG_LABEL[pron.lang]} pronunciation`}
-            {pron.loading && (pron.lang === 'ja' ? ' · loading dictionary…' : ' · loading…')}
-            {pron.error && ` · ${pron.error}`}
-          </span>
-          <button className="text-btn" aria-pressed={pron.on} onClick={pron.toggle}>
-            {pron.lang === 'yue' ? (pron.on ? 'Turn off' : 'Turn on') : pron.on ? 'Hide' : 'Show'}
           </button>
         </div>
       )}
@@ -231,7 +214,7 @@ function LyricsSearch({ track, onClose }: { track: Track; onClose: () => void })
     const data = hitToLyrics(hit);
     if (!data) return;
     await db.lyrics.put({ id: track.id, ...data, source: 'online' });
-    toast(data.synced ? 'Saved synced lyrics' : 'Saved lyrics');
+    toast(data.synced ? '已保存同步歌词' : '已保存歌词');
     onClose();
   };
 
@@ -250,17 +233,17 @@ function LyricsSearch({ track, onClose }: { track: Track; onClose: () => void })
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Song title and artist"
+          placeholder="歌名和歌手"
           enterKeyHint="search"
           autoCorrect="off"
           autoCapitalize="off"
           spellCheck={false}
         />
-        <button type="button" className="icon-btn dim" aria-label="Close search" onClick={onClose}><Icon.Close size={16} /></button>
+        <button type="button" className="icon-btn dim" aria-label="关闭搜索" onClick={onClose}><Icon.Close size={16} /></button>
       </form>
-      {state.loading && <div className="row-flex pad"><span className="spinner small" /><span className="small">Searching LRCLIB…</span></div>}
+      {state.loading && <div className="row-flex pad"><span className="spinner small" /><span className="small">正在搜索 LRCLIB…</span></div>}
       {state.error && <p className="danger small pad">{state.error}</p>}
-      {state.done && !state.error && !state.hits.length && <p className="small pad lyrics-dim">No lyrics found. Try different words.</p>}
+      {state.done && !state.error && !state.hits.length && <p className="small pad lyrics-dim">没找到歌词，换几个字试试。</p>}
       <div className="list">
         {state.hits.slice(0, 20).map((h) => (
           <button key={h.id} className="row lyrics-hit" onClick={() => void choose(h)}>
@@ -268,11 +251,11 @@ function LyricsSearch({ track, onClose }: { track: Track; onClose: () => void })
               <div className="row-title">{h.trackName}</div>
               <div className="row-sub">{[h.artistName, h.albumName, formatTime(h.duration)].filter(Boolean).join(' · ')}</div>
             </div>
-            <span className={`badge-pill ${h.syncedLyrics ? 'on' : ''}`}>{h.syncedLyrics ? 'Synced' : h.instrumental ? 'Instr.' : 'Plain'}</span>
+            <span className={`badge-pill ${h.syncedLyrics ? 'on' : ''}`}>{h.syncedLyrics ? '同步' : h.instrumental ? '纯音乐' : '纯文本'}</span>
           </button>
         ))}
       </div>
-      <p className="small pad lyrics-dim">Searches lrclib.net with the words above. Chosen lyrics are saved to this song and work offline.</p>
+      <p className="small pad lyrics-dim">用上面的字在 lrclib.net 搜索。选中的歌词会存到这首歌，离线也能看。</p>
     </div>
   );
 }

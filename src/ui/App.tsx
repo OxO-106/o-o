@@ -10,7 +10,7 @@ import {
   LikedScreen, PlaylistScreen, PlaylistsScreen, RecentScreen, SearchScreen, SongsScreen,
 } from './screens';
 import { ShellProvider, useShell, type Route, type Tab } from './shell';
-import { useLook } from './look';
+import { tr, useLook } from './look';
 import { PaperHome, PaperLibrary, PaperMini, PaperNowPlaying, PaperSearch, PaperTabBar } from './paper';
 import * as Icon from './icons';
 
@@ -49,8 +49,8 @@ function UpdateBanner() {
   if (!needRefresh) return null;
   return (
     <div className="update-banner">
-      <span>A new version of o-o is ready.</span>
-      <button className="pill accent" onClick={() => void updateServiceWorker(true)}>Reload</button>
+      <span>{tr('A new version of o-o is ready.', 'o-o 有新版本了。')}</span>
+      <button className="pill accent" onClick={() => void updateServiceWorker(true)}>{tr('Reload', '更新')}</button>
     </div>
   );
 }

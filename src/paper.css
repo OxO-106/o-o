@@ -189,13 +189,13 @@
 .pp-lyrics .badge-pill.on { background: var(--p-ink); color: var(--p-paper); }
 
 /* Readings in columns: each word stacks reading / word / romaji, so they can't drift apart. */
-.pp-ln { display: flex; flex-wrap: wrap; align-items: flex-end; column-gap: 3px; row-gap: 4px; font-size: 20px; line-height: 1.15; }
+.pp-ln { display: flex; flex-wrap: wrap; align-items: flex-end; column-gap: 3px; row-gap: 4px; line-height: 1.15; }
 .pp-wd { display: inline-flex; flex-direction: column; align-items: center; }
 .pp-base { display: flex; align-items: flex-end; }
 .pp-ch { display: inline-flex; flex-direction: column; align-items: center; }
 .pp-ch b { font-weight: 400; }
-.pp-ch i { font-style: normal; font-size: 10px; line-height: 13px; height: 13px; color: var(--p-accent); white-space: nowrap; }
-.pp-wd u { text-decoration: none; font-size: 10px; line-height: 14px; color: var(--p-muted); white-space: nowrap; margin-top: 1px; }
+.pp-ch i { font-style: normal; font-size: 10px; line-height: 13px; height: 13px; color: var(--accent); white-space: nowrap; }
+.pp-wd u { text-decoration: none; font-size: 10px; line-height: 14px; color: var(--muted); white-space: nowrap; margin-top: 1px; }
 .pp-sp { width: .45em; }
 .synced-line .pp-ch i, .synced-line .pp-wd u { color: inherit; opacity: .8; }
 .synced-line.active .pp-ch i { color: #E3E1CC; opacity: 1; }
@@ -205,3 +205,10 @@
 .pp-key-row { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--p-counter-text); }
 .pp-key { border: 1px solid var(--p-ink); background: var(--p-paper); color: var(--p-ink); padding: 8px 16px; font-size: 13px; letter-spacing: .2em; }
 .pp-key.ghost { background: transparent; }
+/* Classic look: same columns, sized for its bigger bold lyrics */
+[data-look="classic"] .pp-ln { row-gap: 8px; }
+[data-look="classic"] .pp-ch i { font-size: 11px; font-weight: 600; }
+[data-look="classic"] .pp-wd u { font-size: 12px; font-weight: 500; color: rgba(255, 255, 255, .55); }
+[data-look="classic"] .synced-line.active .pp-ch i { color: var(--accent); }
+[data-look="classic"] .synced-line.active .pp-wd u { color: rgba(255, 255, 255, .7); }
+[data-look="classic"] .pp-ch b { font-weight: 700; }

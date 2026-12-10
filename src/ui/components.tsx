@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { player } from '../player/player';
+import { disp, tr } from './look';
 import { addToPlaylist, createPlaylist, deleteTracks, toggleLike } from '../lib/actions';
 import { albumKey, formatTime } from '../lib/text';
 import type { Track } from '../lib/library';
@@ -29,7 +30,7 @@ export function Header({ title, right, large }: { title: string; right?: ReactNo
   return (
     <header className={`page-header ${large ? 'large' : ''}`}>
       {stack.length > 1 ? (
-        <button className="icon-btn" onClick={pop} aria-label="Back"><Icon.Back /></button>
+        <button className="icon-btn" onClick={pop} aria-label={tr('Back', '返回')}><Icon.Back /></button>
       ) : <span className="spacer-sm" />}
       <h1>{title}</h1>
       <div className="header-right">{right}</div>
@@ -42,8 +43,8 @@ export function PlayBar({ ids }: { ids: string[] }) {
   if (!ids.length) return null;
   return (
     <div className="play-bar">
-      <button className="pill" onClick={() => player.playTracks(ids, 0, { shuffle: false })}><Icon.Play size={18} /> Play</button>
-      <button className="pill" onClick={() => player.playTracks(ids, Math.floor(Math.random() * ids.length), { shuffle: true })}><Icon.Shuffle size={18} /> Shuffle</button>
+      <button className="pill" onClick={() => player.playTracks(ids, 0, { shuffle: false })}><Icon.Play size={18} /> {tr('Play', '播放')}</button>
+      <button className="pill" onClick={() => player.playTracks(ids, Math.floor(Math.random() * ids.length), { shuffle: true })}><Icon.Shuffle size={18} /> {tr('Shuffle', '随机播放')}</button>
     </div>
   );
 }
@@ -64,9 +65,9 @@ export function TrackRow({ track, onPlay, index, showCover = true, extraActions 
       {showCover ? <Cover id={track.coverId} label={track.album} className="row-cover" /> : <span className="row-num">{active && playing ? <Bars /> : index ?? ''}</span>}
       <div className="row-text">
         <div className="row-title">{track.title}</div>
-        <div className="row-sub">{track.liked ? <Icon.HeartFill size={12} className="liked-dot" /> : null}{showCover ? `${track.artist} · ${track.album}` : `${track.artist} · ${formatTime(track.duration)}`}</div>
+        <div className="row-sub">{track.liked ? <Icon.HeartFill size={12} className="liked-dot" /> : null}{showCover ? `${disp(track.artist)} · ${disp(track.album)}` : `${disp(track.artist)} · ${formatTime(track.duration)}`}</div>
       </div>
-      <button className="icon-btn dim" aria-label="More" onClick={(e) => { e.stopPropagation(); menu(track, extraActions); }}><Icon.More size={20} /></button>
+      <button className="icon-btn dim" aria-label={tr('More', '更多')} onClick={(e) => { e.stopPropagation(); menu(track, extraActions); }}><Icon.More size={20} /></button>
     </div>
   );
 }
@@ -105,22 +106,22 @@ export function useTrackMenu() {
   return (t: Track, extra: SheetAction[] = []) =>
     openSheet({
       title: t.title,
-      subtitle: `${t.artist} · ${t.album}`,
+      subtitle: `${disp(t.artist)} · ${disp(t.album)}`,
       coverId: t.coverId,
       actions: [
-        { label: t.liked ? 'Remove from Liked Songs' : 'Like', icon: t.liked ? <Icon.HeartFill /> : <Icon.Heart />, onClick: () => void toggleLike(t.id) },
-        { label: 'Play next', icon: <Icon.Queue />, onClick: () => { player.playNext([t.id]); toast('Playing next'); } },
-        { label: 'Add to queue', icon: <Icon.ListIcon />, onClick: () => { player.addToQueue([t.id]); toast('Added to queue'); } },
-        { label: 'Add to playlist…', icon: <Icon.Plus />, onClick: () => pickPlaylist([t.id]) },
+        { label: t.liked ? tr('Remove from Liked Songs', '取消喜欢') : tr('Like', '喜欢'), icon: t.liked ? <Icon.HeartFill /> : <Icon.Heart />, onClick: () => void toggleLike(t.id) },
+        { label: tr('Play next', '下一首播放'), icon: <Icon.Queue />, onClick: () => { player.playNext([t.id]); toast(tr('Playing next', '将在下一首播放')); } },
+        { label: tr('Add to queue', '加入队列'), icon: <Icon.ListIcon />, onClick: () => { player.addToQueue([t.id]); toast(tr('Added to queue', '已加入队列')); } },
+        { label: tr('Add to playlist…', '加入歌单…'), icon: <Icon.Plus />, onClick: () => pickPlaylist([t.id]) },
         ...extra,
-        { label: 'Go to album', icon: <Icon.Disc />, onClick: () => goTo({ name: 'album', key: albumKey(t.album, t.albumArtist || t.artist) }) },
-        { label: 'Go to artist', icon: <Icon.User />, onClick: () => goTo({ name: 'artist', artist: t.artist }) },
+        { label: tr('Go to album', '查看专辑'), icon: <Icon.Disc />, onClick: () => goTo({ name: 'album', key: albumKey(t.album, t.albumArtist || t.artist) }) },
+        { label: tr('Go to artist', '查看歌手'), icon: <Icon.User />, onClick: () => goTo({ name: 'artist', artist: t.artist }) },
         {
-          label: 'Delete from library',
+          label: tr('Delete from library', '从音乐库删除'),
           icon: <Icon.Trash />,
           danger: true,
           onClick: () => {
-            if (confirm(`Delete "${t.title}" from this phone?`)) void deleteTracks([t.id]).then(() => toast('Deleted'));
+            if (confirm(tr(`Delete "${t.title}" from this phone?`, `从这台手机删除“${t.title}”？`))) void deleteTracks([t.id]).then(() => toast(tr('Deleted', '已删除')));
           },
         },
       ],
@@ -134,22 +135,22 @@ export function usePlaylistPicker() {
     // Defer so the current sheet's close doesn't swallow this one.
     setTimeout(() =>
       openSheet({
-        title: 'Add to playlist',
-        subtitle: ids.length > 1 ? `${ids.length} songs` : undefined,
+        title: tr('Add to playlist', '加入歌单'),
+        subtitle: ids.length > 1 ? tr(`${ids.length} songs`, `${ids.length} 首`) : undefined,
         actions: [
           {
-            label: 'New playlist…',
+            label: tr('New playlist…', '新建歌单…'),
             icon: <Icon.Plus />,
             onClick: () => {
-              const name = prompt('Playlist name', 'New Playlist');
+              const name = prompt(tr('Playlist name', '歌单名称'), tr('New Playlist', '新歌单'));
               if (name === null) return;
-              void createPlaylist(name, ids).then(() => toast(`Added to ${name || 'New Playlist'}`));
+              void createPlaylist(name, ids).then(() => toast(tr(`Added to ${name || 'New Playlist'}`, `已加入“${name || '新歌单'}”`)));
             },
           },
           ...playlists.map((p) => ({
             label: p.name,
             icon: <Icon.ListIcon />,
-            onClick: () => void addToPlaylist(p.id, ids).then(() => toast(`Added to ${p.name}`)),
+            onClick: () => void addToPlaylist(p.id, ids).then(() => toast(tr(`Added to ${p.name}`, `已加入“${p.name}”`))),
           })),
         ],
       }),
@@ -178,7 +179,7 @@ export function ActionSheet() {
             </button>
           ))}
         </div>
-        <button className="sheet-cancel" onClick={closeSheet}>Cancel</button>
+        <button className="sheet-cancel" onClick={closeSheet}>{tr('Cancel', '取消')}</button>
       </div>
     </div>
   );

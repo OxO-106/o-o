@@ -3,6 +3,7 @@
 // happens synchronously — iOS may refuse to start audio in the background
 // if we await storage first.
 import { db } from '../lib/db';
+import { tr } from '../ui/look';
 import { getAudio } from '../lib/audioStore';
 import { fixDuration, onTracksDeleted, recordPlay } from '../lib/actions';
 import { mimeFor } from '../lib/text';
@@ -61,7 +62,7 @@ class Player {
     });
     this.audio.addEventListener('error', () => {
       if (!this.audio.src) return;
-      this.onError(`Can't play "${this.state.track?.title ?? 'track'}"`);
+      this.onError(tr(`Can't play "${this.state.track?.title ?? 'track'}"`, `无法播放“${this.state.track?.title ?? '这首歌'}”`));
       if (this.state.playing || !this.audio.paused) this.advance(false);
     });
     document.addEventListener('visibilitychange', () => this.save(true));
@@ -135,7 +136,7 @@ class Player {
       }
     }
     if (!res) {
-      this.onError('Song file is missing — skipping');
+      this.onError(tr('Song file is missing — skipping', '歌曲文件不见了，已跳过'));
       // Drop the broken entry and load whatever comes next (terminates: the queue shrinks).
       const { state } = Q.removeTracks(this.state.queue, new Set([entry.trackId]));
       this.set({ queue: state });

@@ -12,6 +12,7 @@ import { useTrackMenu } from './components';
 import { useLibrary, usePlayer, usePlayerTime } from './hooks';
 import { LyricsPanel } from './lyricsView';
 import { useShell, type Route, type Tab } from './shell';
+import { disp } from './look';
 
 // ---------- small pieces ----------
 const svg = (d: ReactNode, size = 22, sw = 1.7) => (
@@ -118,7 +119,7 @@ export function PaperHome() {
               <button className="pp-link" onClick={() => push(recent.length ? { name: 'recent' } : { name: 'songs' })}>全部 ›</button>
             </div>
             {list.map((t, i) => (
-              <ItemRow key={t.id} n={String(i + 1).padStart(2, '0')} title={t.title} right={`${t.artist} · ${formatTime(t.duration)}`} onClick={() => playList(list, i)} />
+              <ItemRow key={t.id} n={String(i + 1).padStart(2, '0')} title={t.title} right={`${disp(t.artist)} · ${formatTime(t.duration)}`} onClick={() => playList(list, i)} />
             ))}
           </section>
           {playlists.length > 0 && (
@@ -188,7 +189,7 @@ export function PaperSearch() {
                 <>
                   <div className="pp-sec">歌曲</div>
                   {r.tracks.slice(0, filter === 'all' ? 12 : 50).map((t, i) => (
-                    <ItemRow key={t.id} title={t.title} highlight={q} right={`${t.artist} · ${formatTime(t.duration)}`} onClick={() => playList(r.tracks, i)} />
+                    <ItemRow key={t.id} title={t.title} highlight={q} right={`${disp(t.artist)} · ${formatTime(t.duration)}`} onClick={() => playList(r.tracks, i)} />
                   ))}
                 </>
               )}
@@ -196,7 +197,7 @@ export function PaperSearch() {
                 <>
                   <div className="pp-sec">专辑</div>
                   {r.albums.slice(0, filter === 'all' ? 8 : 50).map((a) => (
-                    <ItemRow key={a.key} title={a.name} highlight={q} right={`${a.artist} · ${a.tracks.length} 首`} onClick={() => push({ name: 'album', key: a.key })} />
+                    <ItemRow key={a.key} title={disp(a.name)} highlight={q} right={`${disp(a.artist)} · ${a.tracks.length} 首`} onClick={() => push({ name: 'album', key: a.key })} />
                   ))}
                 </>
               )}
@@ -204,7 +205,7 @@ export function PaperSearch() {
                 <>
                   <div className="pp-sec">歌手</div>
                   {r.artists.slice(0, filter === 'all' ? 8 : 50).map((a) => (
-                    <ItemRow key={a.name} title={a.name} highlight={q} right={`${a.tracks.length} 首`} onClick={() => push({ name: 'artist', artist: a.name })} />
+                    <ItemRow key={a.name} title={disp(a.name)} highlight={q} right={`${a.tracks.length} 首`} onClick={() => push({ name: 'artist', artist: a.name })} />
                   ))}
                 </>
               )}
@@ -260,7 +261,7 @@ export function PaperMini() {
   return (
     <div className="pp-mini" onClick={() => setNowPlaying(true)}>
       <div className="pp-mini-text">
-        <div className="pp-mini-title">{live.title} <span className="pp-muted">— {live.artist}</span></div>
+        <div className="pp-mini-title">{live.title} <span className="pp-muted">— {disp(live.artist)}</span></div>
         <div className="pp-mini-progress">
           <span className="pp-mini-track"><span style={{ width: `${pct}%` }} /></span>
           <span className="pp-muted">{formatTime(position)}</span>
@@ -402,7 +403,7 @@ export function PaperNowPlaying() {
               <div className="pp-receipt">
                 <Tear />
                 <div className="pp-paper">
-                  <div className="pp-lyrics-meta"><span>{live.title} · {live.artist}</span><span>{formatTime(position)} / {formatTime(duration)}</span></div>
+                  <div className="pp-lyrics-meta"><span>{live.title} · {disp(live.artist)}</span><span>{formatTime(position)} / {formatTime(duration)}</span></div>
                   <div className="pp-rule" />
                   <LyricsPanel lyrics={lyrics} track={live} />
                 </div>
@@ -424,8 +425,8 @@ export function PaperNowPlaying() {
                   <div className="pp-rule" />
                   <h1>{live.title}</h1>
                   <div className="pp-now-sub">
-                    <button onClick={() => goTo({ name: 'artist', artist: live.artist })}>{live.artist}</button>
-                    {live.album && <> — <button onClick={() => goTo({ name: 'album', key: albumKey(live.album, live.albumArtist || live.artist) })}>《{live.album}》</button></>}
+                    <button onClick={() => goTo({ name: 'artist', artist: live.artist })}>{disp(live.artist)}</button>
+                    {live.album && <> — <button onClick={() => goTo({ name: 'album', key: albumKey(live.album, live.albumArtist || live.artist) })}>《{disp(live.album)}》</button></>}
                   </div>
                   {playing && <span className="pp-stamp" aria-hidden="true">播放中</span>}
                   <Scrub />
@@ -445,7 +446,7 @@ export function PaperNowPlaying() {
                     <span>喜欢</span><Lead /><span className={live.liked ? 'on' : ''}>{live.liked ? '♥ 已收藏' : '收藏'}</span>
                   </button>
                   <div className="pp-line dim">
-                    <span>下一首</span><Lead /><span className="val">{next ? `${next.title} · ${next.artist}` : '无'}</span>
+                    <span>下一首</span><Lead /><span className="val">{next ? `${next.title} · ${disp(next.artist)}` : '无'}</span>
                   </div>
                 </div>
                 <Tear flip />

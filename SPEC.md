@@ -50,8 +50,8 @@ A personal, offline-first music player for one user's iPhone. No backend, no pay
 
 ## UI
 Two looks, switchable any time in Settings (remembered on the phone):
-- **Paper** (default): Simplified Chinese, 京华老宋体, palette 象牙白 + 霜地. Home is typed paper (Liked / Shuffle cards, recently played list); Search is a query slip and Library an index, both receipts; Now Playing and Lyrics are receipts with outlined controls; icon-only tab bar with an underline. Lyric readings are laid out in columns (reading / word / romaji) so they stay over their characters. Deeper screens (album, playlist, settings, import) reuse the Classic layouts in Paper colours.
-- **Classic**: the original dark theme with a changeable accent colour, tab bar Home / Search / Library, Home with Recently Played and recently added albums.
+- **Paper** (default): Simplified Chinese, 京华老宋体, palette 象牙白 + 霜地. Home is typed paper (Liked / Shuffle cards, recently played list); Search is a query slip and Library an index, both receipts; Now Playing and Lyrics are receipts with outlined controls; icon-only tab bar with an underline. Lyric readings are laid out in columns (reading / word / romaji) so they stay over their characters. Deeper screens (album, playlist, settings, import, queue, menus) reuse the Classic layouts in Paper colours, with all text in Simplified Chinese.
+- **Classic**: English UI, except the lyrics view, which uses Simplified Chinese labels and the same column readings as Paper. The original dark theme with a changeable accent colour, tab bar Home / Search / Library, Home with Recently Played and recently added albums.
 - The font is cut into ~250 KB pieces by unicode-range (scripts/make-font.py → public/fonts/kinghwa, committed); pages fetch only the pieces they use, and the rest are fetched once in the background and cached for offline use.
 - Simple generated Home Screen icon.
 

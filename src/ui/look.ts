@@ -43,6 +43,20 @@ export function useLook(): Look {
 
 const THEME_COLOR: Record<Look, string> = { paper: '#FFFEF8', classic: '#0b0b0d' };
 
+/**
+ * Text in the current look's language: Paper is Simplified Chinese, Classic stays English.
+ * Switching looks re-renders the whole app (Frame reads useLook), so plain calls are enough.
+ */
+export function tr(en: string, zh: string): string {
+  return current === 'paper' ? zh : en;
+}
+
+const UNKNOWN_ZH: Record<string, string> = { 'Unknown Artist': '未知歌手', 'Unknown Album': '未知专辑' };
+/** Album/artist names as shown: the placeholders for missing tags are translated in Paper. */
+export function disp(name: string): string {
+  return current === 'paper' ? UNKNOWN_ZH[name] ?? name : name;
+}
+
 /** Put the look on <html> so CSS can follow it, and load the font it needs. */
 export function applyLook() {
   const root = document.documentElement;

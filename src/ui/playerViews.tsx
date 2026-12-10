@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { disp, tr } from './look';
 import { player } from '../player/player';
 import { toggleLike } from '../lib/actions';
 import { db } from '../lib/db';
@@ -178,24 +179,24 @@ export function QueueSheet() {
   return (
     <div className="queue-view">
       <header className="page-header">
-        <button className="icon-btn" aria-label="Close" onClick={() => setQueueOpen(false)}><Icon.ChevronDown size={28} /></button>
-        <h1>Queue</h1>
+        <button className="icon-btn" aria-label={tr('Close', '关闭')} onClick={() => setQueueOpen(false)}><Icon.ChevronDown size={28} /></button>
+        <h1>{tr('Queue', '队列')}</h1>
         <div className="header-right">
-          {upcoming.length > 0 && <button className="text-btn" onClick={() => player.clearUpcoming()}>Clear</button>}
+          {upcoming.length > 0 && <button className="text-btn" onClick={() => player.clearUpcoming()}>{tr('Clear', '清空')}</button>}
         </div>
       </header>
       <div className="scroll">
         {track && (
           <>
-            <div className="section-title">Now playing</div>
+            <div className="section-title">{tr('Now playing', '正在播放')}</div>
             <div className="row active">
               <Cover id={track.coverId} label={track.album} className="row-cover" />
-              <div className="row-text"><div className="row-title">{track.title}</div><div className="row-sub">{track.artist}</div></div>
+              <div className="row-text"><div className="row-title">{track.title}</div><div className="row-sub">{disp(track.artist)}</div></div>
             </div>
           </>
         )}
-        <div className="section-title">Next up {queue.shuffle && '· shuffled'}{queue.repeat !== 'off' && ` · repeat ${queue.repeat}`}</div>
-        {upcoming.length === 0 && <p className="muted pad">Nothing queued.</p>}
+        <div className="section-title">{tr('Next up', '接下来')} {queue.shuffle && tr('· shuffled', '· 随机')}{queue.repeat !== 'off' && tr(` · repeat ${queue.repeat}`, queue.repeat === 'one' ? ' · 单曲循环' : ' · 全部循环')}</div>
+        {upcoming.length === 0 && <p className="muted pad">{tr('Nothing queued.', '队列里没有歌。')}</p>}
         <SortableList
           items={upcoming}
           keyOf={(e) => e.key}
@@ -206,8 +207,8 @@ export function QueueSheet() {
             return (
               <div className="row" onClick={() => player.jumpTo(base + i)}>
                 <Cover id={t.coverId} label={t.album} className="row-cover" />
-                <div className="row-text"><div className="row-title">{t.title}</div><div className="row-sub">{t.artist}</div></div>
-                <button className="icon-btn dim" aria-label="Remove" onClick={(ev) => { ev.stopPropagation(); player.removeAt(base + i); }}><Icon.Close size={18} /></button>
+                <div className="row-text"><div className="row-title">{t.title}</div><div className="row-sub">{disp(t.artist)}</div></div>
+                <button className="icon-btn dim" aria-label={tr('Remove', '移除')} onClick={(ev) => { ev.stopPropagation(); player.removeAt(base + i); }}><Icon.Close size={18} /></button>
                 {handle}
               </div>
             );
