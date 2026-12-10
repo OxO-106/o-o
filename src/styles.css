@@ -32,7 +32,7 @@ h1, h2 { margin: 0; }
 audio { display: none; }
 
 .app { position: fixed; inset: 0; display: flex; flex-direction: column; overflow: hidden; }
-.main { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-top: var(--safe-top); padding-bottom: calc(var(--mini-h) + 16px); animation: fade-in .18s ease-out; }
+.main { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: calc(var(--mini-h) + 16px); animation: fade-in .18s ease-out; }
 @keyframes fade-in { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
 .screen { max-width: 760px; margin: 0 auto; }
 
@@ -49,7 +49,8 @@ audio { display: none; }
 .stack { display: flex; flex-direction: column; gap: 10px; margin: 12px 0; }
 
 /* ---------- headers ---------- */
-.page-header { display: flex; align-items: center; gap: 4px; min-height: 52px; padding: 4px 8px; position: sticky; top: 0; z-index: 2; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+/* The sticky header reaches up under the status bar so scrolled content never shows through it. */
+.page-header { display: flex; align-items: center; gap: 4px; min-height: calc(52px + var(--safe-top)); padding: calc(4px + var(--safe-top)) 8px 4px; position: sticky; top: 0; z-index: 2; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
 .page-header h1 { flex: 1; font-size: 17px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
 .page-header.large h1 { font-size: 28px; font-weight: 750; text-align: left; padding-left: 8px; }
 .header-right { min-width: 40px; display: flex; justify-content: flex-end; }
@@ -227,7 +228,7 @@ audio { display: none; }
 
 .update-banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: calc(var(--safe-top) + 8px) 16px 8px; background: var(--bg-3); font-size: 14px; }
 .update-banner .pill { height: 34px; padding: 0 14px; }
-.update-banner + .main { padding-top: 0; }
+.update-banner + .main .page-header, .queue-view .page-header { min-height: 52px; padding-top: 4px; }
 
 /* ---------- online ---------- */
 .row-flex { display: flex; align-items: center; gap: 8px; }
