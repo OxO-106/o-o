@@ -41,4 +41,5 @@ export const Clock = (p: P) => <I {...p}><g {...stroke}><circle cx="12" cy="12" 
 export const User = (p: P) => <I {...p}><g {...stroke}><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></g></I>;
 export const Disc = (p: P) => <I {...p}><g {...stroke}><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="2.5" /></g></I>;
 export const ListIcon = (p: P) => <I {...p}><g {...stroke}><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" /></g></I>;
-export const Edit =(p: P) => <I {...p}><g {...stroke}><path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z" /></g></I>;
+export const Lyrics = (p: P) => <I {...p}><g {...stroke}><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-9l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" /><path d="M7.5 9.5h9M7.5 13h6" /></g></I>;
+export const Edit = (p: P) => <I {...p}><g {...stroke}><path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z" /></g></I>;

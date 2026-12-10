@@ -33,9 +33,10 @@ export async function deleteTracks(ids: string[]): Promise<void> {
   if (!ids.length) return;
   const idSet = new Set(ids);
   const tracks = (await db.tracks.bulkGet(ids)).filter((t): t is Track => !!t);
-  await db.transaction('rw', [db.tracks, db.plays, db.playlists, db.covers], async () => {
+  await db.transaction('rw', [db.tracks, db.plays, db.playlists, db.covers, db.lyrics], async () => {
     await db.tracks.bulkDelete(ids);
     await db.plays.where('trackId').anyOf(ids).delete();
+    await db.lyrics.bulkDelete(ids);
     const playlists = await db.playlists.toArray();
     for (const p of playlists) {
       const kept = p.trackIds.filter((t) => !idSet.has(t));

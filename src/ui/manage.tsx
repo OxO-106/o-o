@@ -2,7 +2,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { deleteTracks, exportBackup, restoreBackup, saveFile } from '../lib/actions';
 import { storageEstimate, requestPersist } from '../lib/audioStore';
-import type { ImportProgress, ImportResult } from '../lib/importer';
+import type { ImportProgress, ImportResult, LyricsScanResult } from '../lib/importer';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../lib/db';
 import { formatBytes } from '../lib/text';
 import { Header } from './components';
 import { ACCENTS, applyAccent, useLibrary } from './hooks';
@@ -156,6 +158,8 @@ export function SettingsScreen() {
           {est?.persisted && <div className="muted small">Storage is marked persistent.</div>}
         </section>
 
+        <LyricsCard />
+
         <section className="card col">
           <strong>Backup</strong>
           <div className="muted small">
@@ -233,5 +237,49 @@ function DisplayInfo() {
       <summary className="muted small">Display info</summary>
       <code className="small muted" style={{ wordBreak: 'break-word' }}>{info}</code>
     </details>
+  );
+}
+
+/** Lyrics status, and a scan for songs imported before lyrics were read. */
+function LyricsCard() {
+  const { tracks } = useLibrary();
+  const withLyrics = useLiveQuery(() => db.lyrics.count(), [], 0);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [result, setResult] = useState<LyricsScanResult | null>(null);
+
+  const scan = async () => {
+    setResult(null);
+    setProgress({ done: 0, total: 0 });
+    try {
+      const { scanLyrics } = await import('../lib/importer');
+      setResult(await scanLyrics((done, total) => setProgress({ done, total })));
+    } finally {
+      setProgress(null);
+    }
+  };
+
+  return (
+    <section className="card col">
+      <strong>Lyrics</strong>
+      <div className="muted small">
+        {withLyrics} of {tracks.length} songs have lyrics. New imports are read automatically; scan to pick up lyrics
+        from songs imported before.
+      </div>
+      {progress ? (
+        <div className="row-flex">
+          <span className="spinner small" />
+          <span className="small">Scanning… {progress.total ? `${progress.done} of ${progress.total}` : ''}</span>
+        </div>
+      ) : (
+        <button className="pill wide" disabled={!tracks.length} onClick={() => void scan()}>Scan songs for lyrics</button>
+      )}
+      {result && (
+        <div className="small muted">
+          {result.scanned === 0
+            ? 'Every song already has lyrics.'
+            : `Checked ${result.scanned} songs, found lyrics in ${result.found}.`}
+        </div>
+      )}
+    </section>
   );
 }

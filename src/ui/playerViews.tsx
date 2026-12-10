@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { player } from '../player/player';
 import { toggleLike } from '../lib/actions';
+import { db } from '../lib/db';
 import { albumKey, formatTime } from '../lib/text';
 import { Cover, SortableList, useTrackMenu } from './components';
 import { useLibrary, usePlayer, usePlayerTime } from './hooks';
@@ -71,6 +73,15 @@ export function NowPlaying() {
   }, [nowPlaying]);
 
   const live = track ? byId.get(track.id) ?? track : null;
+  // undefined while loading, '' when the file has no lyrics
+  const lyrics = useLiveQuery(async () => (track ? (await db.lyrics.get(track.id))?.text ?? '' : ''), [track?.id]);
+  const [showLyrics, setShowLyrics] = useState(() => readFlag(LYRICS_KEY));
+  const toggleLyrics = () => {
+    setShowLyrics((v) => {
+      writeFlag(LYRICS_KEY, !v);
+      return !v;
+    });
+  };
 
   const onTouchStart = (e: React.TouchEvent) => {
     start.current = e.touches[0].clientY;
@@ -95,9 +106,13 @@ export function NowPlaying() {
             <div className="now-context">Now Playing</div>
             <button className="icon-btn" aria-label="More" onClick={() => menu(live)}><Icon.More /></button>
           </div>
-          <div className="now-art" onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}>
-            <Cover id={live.coverId} size="full" label={live.album} className={playing ? 'playing' : ''} />
-          </div>
+          {showLyrics ? (
+            <LyricsPanel text={lyrics} />
+          ) : (
+            <div className="now-art" onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}>
+              <Cover id={live.coverId} size="full" label={live.album} className={playing ? 'playing' : ''} />
+            </div>
+          )}
           <div className="now-meta">
             <div className="row-text">
               <div className="now-title">{live.title}</div>
@@ -119,9 +134,54 @@ export function NowPlaying() {
             </button>
           </div>
           <div className="now-foot">
+            <button
+              className={`icon-btn ${showLyrics ? 'on' : lyrics ? '' : 'dim'}`}
+              aria-label={showLyrics ? 'Hide lyrics' : 'Show lyrics'}
+              aria-pressed={showLyrics}
+              onClick={() => toggleLyrics()}
+            >
+              <Icon.Lyrics />
+            </button>
             <button className="icon-btn" aria-label="Queue" onClick={() => setQueueOpen(true)}><Icon.Queue /></button>
           </div>
         </>
+      )}
+    </div>
+  );
+}
+
+// Whether lyrics are shown is remembered across songs and launches, like Apple Music.
+const LYRICS_KEY = 'o-o:showLyrics';
+function readFlag(key: string): boolean {
+  try {
+    return localStorage.getItem(key) === '1';
+  } catch {
+    return false;
+  }
+}
+function writeFlag(key: string, on: boolean) {
+  try {
+    localStorage.setItem(key, on ? '1' : '0');
+  } catch {
+    /* ignore */
+  }
+}
+
+function LyricsPanel({ text }: { text: string | undefined }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.scrollTo({ top: 0 });
+  }, [text]);
+  return (
+    <div className="now-lyrics" ref={ref}>
+      {text === undefined ? null : text ? (
+        <p className="lyrics-text">{text}</p>
+      ) : (
+        <div className="lyrics-empty">
+          <Icon.Lyrics size={32} />
+          <p>No lyrics in this song's file.</p>
+          <p className="small">Lyrics show up here when they're embedded in the file's tags.</p>
+        </div>
       )}
     </div>
   );

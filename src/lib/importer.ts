@@ -2,7 +2,8 @@
 import { Unzip, UnzipInflate, unzip as unzipAll } from 'fflate';
 import { parseBlob } from 'music-metadata';
 import { db } from './db';
-import { putAudio, requestPersist } from './audioStore';
+import { getAudio, putAudio, requestPersist } from './audioStore';
+import { extractLyrics } from './lyrics';
 import type { Track } from './library';
 import { UNKNOWN_ALBUM, UNKNOWN_ARTIST } from './library';
 import { baseName, dupKey, extOf, isAudioName, isZipName, mimeFor } from './text';
@@ -234,5 +235,38 @@ async function importOne(blob: Blob, ext: string, name: string): Promise<'added'
     lastPlayedAt: 0,
   };
   await db.tracks.add(track);
+  const lyrics = extractLyrics(c.lyrics);
+  if (lyrics) await db.lyrics.put({ id, text: lyrics });
   return 'added';
+}
+
+export interface LyricsScanResult {
+  scanned: number;
+  found: number;
+}
+
+/** Read embedded lyrics from songs imported before lyrics were supported (or re-check all). */
+export async function scanLyrics(onProgress: (done: number, total: number) => void): Promise<LyricsScanResult> {
+  const tracks = await db.tracks.toArray();
+  const have = new Set(await db.lyrics.toCollection().primaryKeys());
+  const todo = tracks.filter((t) => !have.has(t.id));
+  let found = 0;
+  for (let i = 0; i < todo.length; i++) {
+    onProgress(i, todo.length);
+    const t = todo[i];
+    try {
+      const blob = await getAudio(t.fileName);
+      if (!blob) continue;
+      const meta = await parseBlob(blob, { skipCovers: true, skipPostHeaders: true });
+      const text = extractLyrics(meta.common.lyrics);
+      if (text) {
+        await db.lyrics.put({ id: t.id, text });
+        found++;
+      }
+    } catch {
+      /* unreadable file: skip */
+    }
+  }
+  onProgress(todo.length, todo.length);
+  return { scanned: todo.length, found };
 }

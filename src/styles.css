@@ -231,3 +231,12 @@ audio { display: none; }
 .update-banner + .main .page-header, .queue-view .page-header { min-height: 52px; padding-top: 4px; }
 
 .icon-btn.danger { color: var(--danger); }
+
+/* ---------- lyrics ---------- */
+.now-lyrics { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; margin: 12px -24px 8px; padding: 8px 24px 24px; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to bottom, transparent, #000 24px, #000 calc(100% - 32px), transparent); }
+.lyrics-text { margin: 0; white-space: pre-wrap; font-size: 22px; font-weight: 700; line-height: 1.45; color: rgba(255,255,255,.92); -webkit-user-select: text; user-select: text; }
+.lyrics-empty { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; color: rgba(255,255,255,.6); }
+.lyrics-empty p { margin: 4px 0; }
+.now-foot { gap: 4px; }
+.row-flex { display: flex; align-items: center; gap: 8px; }
+.spinner.small { width: 16px; height: 16px; border-width: 2px; }

@@ -27,12 +27,19 @@ export interface StoredBlob {
   blob: Blob;
 }
 
+/** Lyrics embedded in a song's file. Kept apart from tracks so the library list stays light. */
+export interface Lyrics {
+  id: string; // track id
+  text: string;
+}
+
 export const db = new Dexie('o-o') as Dexie & {
   tracks: EntityTable<Track, 'id'>;
   covers: EntityTable<Cover, 'id'>;
   playlists: EntityTable<Playlist, 'id'>;
   plays: EntityTable<Play, 'id'>;
   blobs: EntityTable<StoredBlob, 'id'>;
+  lyrics: EntityTable<Lyrics, 'id'>;
 };
 
 db.version(1).stores({
@@ -41,4 +48,8 @@ db.version(1).stores({
   playlists: 'id, updatedAt',
   plays: '++id, trackId, at',
   blobs: 'id',
+});
+
+db.version(2).stores({
+  lyrics: 'id',
 });
