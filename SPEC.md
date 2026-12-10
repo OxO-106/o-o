@@ -44,6 +44,3 @@ A personal, offline-first music player for one user's iPhone. No backend, no pay
 
 ## Stack
 Vite + React + TypeScript, Dexie, vite-plugin-pwa, music-metadata.
-
-## Out of scope
-Any online catalog, search or download inside the app: music is downloaded manually elsewhere and brought in through Import. An online search/download feature was built and then removed (2026-12) — it's in git history if ever needed. Also out: streaming, recommendations, lyrics, social features, equalizer, crossfade and gapless playback.
