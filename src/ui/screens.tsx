@@ -7,8 +7,6 @@ import { Cover, Empty, Header, PlayBar, SortableList, TrackList, TrackRow, usePl
 import { useLibrary } from './hooks';
 import { useShell, type Route } from './shell';
 import * as Icon from './icons';
-import { DownloadsBadge, OnlineResults } from './online';
-import { hasOnlineSource, useDownloads } from '../online/service';
 
 // ---------- shared bits ----------
 function AlbumTile({ album }: { album: Album }) {
@@ -142,7 +140,7 @@ export function SearchScreen() {
   const ids = r.tracks.map((t) => t.id);
   return (
     <div className="screen">
-      <Header title="Search" large right={<DownloadsBadge />} />
+      <Header title="Search" large />
       <div className="search-box">
         <Icon.Search size={18} />
         <input
@@ -159,7 +157,7 @@ export function SearchScreen() {
         {q && <button className="icon-btn dim" aria-label="Clear" onClick={() => setQ('')}><Icon.Close size={16} /></button>}
       </div>
       {!q.trim() ? (
-        <p className="muted pad center">Search your {tracks.length} songs{hasOnlineSource() ? ' and the web' : ''}.</p>
+        <p className="muted pad center">Search across {tracks.length} songs in your library.</p>
       ) : !r.tracks.length && !r.albums.length && !r.artists.length ? (
         <p className="muted pad center">Nothing in your library matches “{q}”.</p>
       ) : (
@@ -185,16 +183,13 @@ export function SearchScreen() {
           )}
         </>
       )}
-      {q.trim() && <OnlineResults query={q} />}
     </div>
   );
 }
 
 // ---------- Library ----------
 export function LibraryScreen() {
-  const { tracks, albums, artists, playlists, loaded } = useLibrary();
-  const downloadCount = useDownloads().length;
-  const { push } = useShell();
+  const { tracks, albums, artists, playlists, loaded } = useLibrary();  const { push } = useShell();
   return (
     <div className="screen">
       <Header title="Library" large right={<button className="icon-btn" aria-label="Import" onClick={() => push({ name: 'import' })}><Icon.Import /></button>} />
@@ -205,9 +200,7 @@ export function LibraryScreen() {
         <NavRow icon={<Icon.Note />} label="Songs" count={tracks.length} to={{ name: 'songs' }} />
         <NavRow icon={<Icon.Disc />} label="Albums" count={albums.length} to={{ name: 'albums' }} />
         <NavRow icon={<Icon.User />} label="Artists" count={artists.length} to={{ name: 'artists' }} />
-        <NavRow icon={<Icon.Import />} label="Import music" to={{ name: 'import' }} />
-        <NavRow icon={<Icon.Download />} label="Downloads" count={downloadCount || undefined} to={{ name: 'downloads' }} />
-        <NavRow icon={<Icon.Settings />} label="Settings & backup" to={{ name: 'settings' }} />
+        <NavRow icon={<Icon.Import />} label="Import music" to={{ name: 'import' }} />        <NavRow icon={<Icon.Settings />} label="Settings & backup" to={{ name: 'settings' }} />
       </div>
       {loaded && !tracks.length && <NeedsMusic />}
       {albums.length > 0 && (

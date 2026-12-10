@@ -41,8 +41,4 @@ export const Clock = (p: P) => <I {...p}><g {...stroke}><circle cx="12" cy="12" 
 export const User = (p: P) => <I {...p}><g {...stroke}><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></g></I>;
 export const Disc = (p: P) => <I {...p}><g {...stroke}><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="2.5" /></g></I>;
 export const ListIcon = (p: P) => <I {...p}><g {...stroke}><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" /></g></I>;
-export const Download = (p: P) => <I {...p}><g {...stroke}><circle cx="12" cy="12" r="9" /><path d="M12 7.5v8M8.5 12.5l3.5 3.5 3.5-3.5" /></g></I>;
-export const Check = (p: P) => <I {...p}><path {...stroke} d="m5 12.5 4.5 4.5L19 7.5" /></I>;
-export const Retry = (p: P) => <I {...p}><g {...stroke}><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></g></I>;
-export const Globe = (p: P) => <I {...p}><g {...stroke}><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></g></I>;
 export const Edit =(p: P) => <I {...p}><g {...stroke}><path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4z" /></g></I>;

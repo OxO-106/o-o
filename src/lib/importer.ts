@@ -193,27 +193,18 @@ export async function importFiles(files: File[], onProgress: (p: ImportProgress)
   return result;
 }
 
-/** Fallback info for files without tags (e.g. songs downloaded from a site). */
-export interface ImportHint {
-  title?: string;
-  artist?: string;
-  album?: string;
-  cover?: Blob;
-}
-
-/** Store one audio blob as a track. Tags in the file win; hints fill the gaps. */
-export async function importOne(blob: Blob, ext: string, name: string, hint: ImportHint = {}): Promise<'added' | 'duplicate'> {
+/** Store one audio file as a track, reading its tags; missing tags fall back to the file name. */
+async function importOne(blob: Blob, ext: string, name: string): Promise<'added' | 'duplicate'> {
   const meta = await parseBlob(blob, { skipPostHeaders: true });
   const c = meta.common;
-  const title = c.title?.trim() || hint.title?.trim() || baseName(name);
-  const artist = c.artist?.trim() || c.albumArtist?.trim() || hint.artist?.trim() || UNKNOWN_ARTIST;
-  const album = c.album?.trim() || hint.album?.trim() || UNKNOWN_ALBUM;
+  const title = c.title?.trim() || baseName(name);
+  const artist = c.artist?.trim() || c.albumArtist?.trim() || UNKNOWN_ARTIST;
+  const album = c.album?.trim() || UNKNOWN_ALBUM;
   const key = dupKey({ title, artist, album, size: blob.size });
   if (await db.tracks.where('dupKey').equals(key).first()) return 'duplicate';
 
   const pic = c.picture?.[0];
-  let coverId = pic ? await saveCover(pic.data, pic.format) : '';
-  if (!coverId && hint.cover) coverId = await saveCover(new Uint8Array(await hint.cover.arrayBuffer()), hint.cover.type);
+  const coverId = pic ? await saveCover(pic.data, pic.format) : '';
   let duration = meta.format.duration ?? 0;
   if (!duration) duration = await probeDuration(blob);
 
