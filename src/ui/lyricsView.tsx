@@ -1,5 +1,6 @@
 // Lyrics in Now Playing: plain text, or time-synced lines that follow the song.
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { setCantonese } from '../lib/actions';
 import { db, type Lyrics } from '../lib/db';
 import type { Track } from '../lib/library';
 import { currentLine } from '../lib/lrc';
@@ -34,10 +35,18 @@ interface Pronunciation {
   error: string;
 }
 
-/** Readings for each line: Cantonese (pinyin-style) or Japanese furigana + romaji. */
-function usePronunciation(lines: string[]): Pronunciation {
+/**
+ * Readings for each line: Cantonese (Jyutping-style) or Japanese furigana + romaji.
+ * Japanese readings follow one app-wide switch. Chinese lyrics may be Mandarin or Cantonese,
+ * so Cantonese readings are off until turned on for that song (`cantonese` + `setCantonese`).
+ */
+function usePronunciation(
+  lines: string[],
+  cantonese: boolean,
+  setCantonese: (on: boolean) => void,
+): Pronunciation {
   const text = lines.join('\n');
-  const [on, setOn] = useState(readPronounce);
+  const [jaOn, setJaOn] = useState(readPronounce);
   const [lang, setLang] = useState<Lang>('other');
   const [state, setState] = useState<{ tokens: Token[][] | null; loading: boolean; error: string }>({
     tokens: null, loading: false, error: '',
@@ -50,6 +59,8 @@ function usePronunciation(lines: string[]): Pronunciation {
       alive = false;
     };
   }, [text]);
+
+  const on = lang === 'yue' ? cantonese : jaOn;
 
   useEffect(() => {
     if (!on || lang === 'other') {
@@ -75,8 +86,12 @@ function usePronunciation(lines: string[]): Pronunciation {
     };
   }, [text, lang, on]);
 
-  const toggle = () =>
-    setOn((v) => {
+  const toggle = () => {
+    if (lang === 'yue') {
+      setCantonese(!cantonese);
+      return;
+    }
+    setJaOn((v) => {
       try {
         localStorage.setItem(PRONOUNCE_KEY, v ? '0' : '1');
       } catch {
@@ -84,6 +99,7 @@ function usePronunciation(lines: string[]): Pronunciation {
       }
       return !v;
     });
+  };
 
   return { lang, on, toggle, ...state };
 }
@@ -108,7 +124,7 @@ export function LyricsPanel({ lyrics, track }: { lyrics: Lyrics | null | undefin
     () => (lyrics ? (lyrics.synced?.length ? lyrics.synced.map((l) => l.text) : lyrics.text.split('\n')) : []),
     [lyrics],
   );
-  const pron = usePronunciation(lineTexts);
+  const pron = usePronunciation(lineTexts, !!track.cantonese, (on) => void setCantonese(track.id, on));
 
   if (searching) return <LyricsSearch track={track} onClose={() => setSearching(false)} />;
   if (lyrics === undefined) return <div className="now-lyrics" ref={ref} />;
@@ -142,11 +158,13 @@ export function LyricsPanel({ lyrics, track }: { lyrics: Lyrics | null | undefin
       {pron.lang !== 'other' && (
         <div className="lyrics-foot">
           <span>
-            {LANG_LABEL[pron.lang]} pronunciation
+            {pron.lang === 'yue' ? 'Cantonese readings for this song' : `${LANG_LABEL[pron.lang]} pronunciation`}
             {pron.loading && (pron.lang === 'ja' ? ' · loading dictionary…' : ' · loading…')}
             {pron.error && ` · ${pron.error}`}
           </span>
-          <button className="text-btn" aria-pressed={pron.on} onClick={pron.toggle}>{pron.on ? 'Hide' : 'Show'}</button>
+          <button className="text-btn" aria-pressed={pron.on} onClick={pron.toggle}>
+            {pron.lang === 'yue' ? (pron.on ? 'Turn off' : 'Turn on') : pron.on ? 'Hide' : 'Show'}
+          </button>
         </div>
       )}
     </div>

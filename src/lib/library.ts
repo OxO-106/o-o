@@ -23,6 +23,8 @@ export interface Track {
   lastPlayedAt: number;
   /** Original file name without extension, normalized; used to match .lrc files later. */
   srcName?: string;
+  /** Show Cantonese readings for this song's Chinese lyrics. Off unless turned on (not every Chinese song is Cantonese). */
+  cantonese?: boolean;
 }
 
 export interface Album {

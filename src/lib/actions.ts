@@ -80,13 +80,18 @@ export async function setPlaylistTracks(id: string, trackIds: string[]): Promise
   await db.playlists.update(id, { trackIds, updatedAt: Date.now() });
 }
 
+/** Turn Cantonese readings on or off for one song. */
+export async function setCantonese(id: string, on: boolean) {
+  await db.tracks.update(id, { cantonese: on });
+}
+
 // ---------- backup ----------
 
 interface BackupV1 {
   app: 'o-o';
   version: 1;
   exportedAt: string;
-  tracks: { key: string; title: string; artist: string; album: string; liked: number; likedAt: number; playCount: number; lastPlayedAt: number }[];
+  tracks: { key: string; title: string; artist: string; album: string; liked: number; likedAt: number; playCount: number; lastPlayedAt: number; cantonese?: boolean }[];
   playlists: { name: string; createdAt: number; tracks: string[] }[];
   plays: { key: string; at: number }[];
 }
@@ -101,6 +106,7 @@ export async function exportBackup(): Promise<Blob> {
     tracks: tracks.map((t) => ({
       key: t.dupKey, title: t.title, artist: t.artist, album: t.album,
       liked: t.liked, likedAt: t.likedAt, playCount: t.playCount, lastPlayedAt: t.lastPlayedAt,
+      ...(t.cantonese ? { cantonese: true } : {}),
     })),
     playlists: playlists.map((p: Playlist) => ({
       name: p.name, createdAt: p.createdAt, tracks: p.trackIds.map((id) => keyOf.get(id)).filter((k): k is string => !!k),
@@ -138,6 +144,7 @@ export async function restoreBackup(file: Blob): Promise<RestoreResult> {
         likedAt: Math.max(t.likedAt, b.likedAt),
         playCount: Math.max(t.playCount, b.playCount),
         lastPlayedAt: Math.max(t.lastPlayedAt, b.lastPlayedAt),
+        ...(b.cantonese ? { cantonese: true } : {}),
       });
     }
     const existing = await db.playlists.toArray();
