@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { currentLine, hasTimestamps, matchLrc, parseLrc, type MatchCandidate } from './lrc';
+import { currentLine, hasTimestamps, matchLrc, parseLrc, seekTimeForLine, type MatchCandidate } from './lrc';
 
 describe('parseLrc', () => {
   it('parses timed lines, metadata and keeps file order for plain text', () => {
@@ -36,6 +36,17 @@ describe('parseLrc', () => {
   it('detects whether text carries timestamps', () => {
     expect(hasTimestamps('plain\nwords')).toBe(false);
     expect(hasTimestamps('intro\n[00:12.34] line')).toBe(true);
+  });
+});
+
+describe('seekTimeForLine', () => {
+  const lines = [{ t: 0.2, text: 'a' }, { t: 10, text: 'b' }, { t: 10.25, text: 'c' }];
+  it('starts a little before the tapped line', () => {
+    expect(seekTimeForLine(lines, 1)).toBeCloseTo(9.6);
+  });
+  it('never goes before the previous line or below zero', () => {
+    expect(seekTimeForLine(lines, 2)).toBe(10);
+    expect(seekTimeForLine(lines, 0)).toBe(0);
   });
 });
 

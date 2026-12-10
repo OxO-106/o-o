@@ -3,7 +3,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { setCantonese } from '../lib/actions';
 import { db, type Lyrics } from '../lib/db';
 import type { Track } from '../lib/library';
-import { currentLine } from '../lib/lrc';
+import { currentLine, seekTimeForLine } from '../lib/lrc';
 import { defaultQuery, hitToLyrics, rankHits, searchLrclib, type LrclibHit } from '../lib/lrclib';
 import { formatTime } from '../lib/text';
 import { romanLine } from '../lib/pronounce/japanese';
@@ -268,7 +268,15 @@ function SyncedLyrics({ lines, container, tokens, lang, columns }: {
   columns?: boolean;
 }) {
   const { position } = usePlayerTime();
-  const active = currentLine(lines, position);
+  // A tapped line starts a little early (see seekTimeForLine); keep it highlighted during that lead-in
+  // instead of flashing the previous line, until the song reaches it or moves somewhere else.
+  const [tapped, setTapped] = useState<number | null>(null);
+  const tappedLine = tapped != null ? lines[tapped] : undefined;
+  const leadIn = tappedLine && position < tappedLine.t && position > seekTimeForLine(lines, tapped!) - 1;
+  const active = leadIn ? tapped! : currentLine(lines, position);
+  useEffect(() => {
+    if (tapped != null && !leadIn && position > 0) setTapped(null);
+  }, [tapped, leadIn, position]);
   const lastManual = useRef(0);
 
   useEffect(() => {
@@ -303,7 +311,8 @@ function SyncedLyrics({ lines, container, tokens, lang, columns }: {
           className={`synced-line ${i === active ? 'active' : i < active ? 'past' : ''}`}
           onClick={() => {
             lastManual.current = 0;
-            player.seek(l.t);
+            setTapped(i);
+            player.seek(seekTimeForLine(lines, i));
             if (!player.getState().playing) player.play();
           }}
         >

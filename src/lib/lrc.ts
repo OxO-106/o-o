@@ -77,6 +77,17 @@ export function currentLine(lines: SyncedLine[], time: number, lead = 0.15): num
   return found;
 }
 
+/**
+ * Where to start playing when a lyric line is tapped: a little before its timestamp, because
+ * LRC times mark the first sung syllable and seeking in compressed audio can land slightly late.
+ * Never earlier than the previous line's start.
+ */
+export function seekTimeForLine(lines: SyncedLine[], index: number, lead = 0.4): number {
+  const t = lines[index]?.t ?? 0;
+  const floor = index > 0 ? lines[index - 1].t : 0;
+  return Math.max(0, floor, t - lead);
+}
+
 export interface MatchCandidate {
   id: string;
   title: string;
