@@ -1,10 +1,12 @@
 // Lyrics in Now Playing: plain text, or time-synced lines that follow the song.
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { db, type Lyrics } from '../lib/db';
 import type { Track } from '../lib/library';
 import { currentLine } from '../lib/lrc';
 import { defaultQuery, hitToLyrics, rankHits, searchLrclib, type LrclibHit } from '../lib/lrclib';
 import { formatTime } from '../lib/text';
+import { romanLine } from '../lib/pronounce/japanese';
+import type { Lang, Token } from '../lib/pronounce/model';
 import { player } from '../player/player';
 import { usePlayerTime } from './hooks';
 import { useShell } from './shell';
@@ -12,6 +14,81 @@ import * as Icon from './icons';
 
 /** How long auto-scroll waits after the user scrolls the lyrics themselves. */
 const MANUAL_SCROLL_PAUSE_MS = 4000;
+
+// ---------- pronunciation (from the uwu project) ----------
+const PRONOUNCE_KEY = 'o-o:pronounce';
+function readPronounce(): boolean {
+  try {
+    return localStorage.getItem(PRONOUNCE_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+interface Pronunciation {
+  lang: Lang;
+  on: boolean;
+  toggle: () => void;
+  tokens: Token[][] | null;
+  loading: boolean;
+  error: string;
+}
+
+/** Readings for each line: Cantonese (pinyin-style) or Japanese furigana + romaji. */
+function usePronunciation(lines: string[]): Pronunciation {
+  const text = lines.join('\n');
+  const [on, setOn] = useState(readPronounce);
+  const [lang, setLang] = useState<Lang>('other');
+  const [state, setState] = useState<{ tokens: Token[][] | null; loading: boolean; error: string }>({
+    tokens: null, loading: false, error: '',
+  });
+
+  useEffect(() => {
+    let alive = true;
+    void import('../lib/pronounce/model').then(({ detectLanguage }) => alive && setLang(detectLanguage(text)));
+    return () => {
+      alive = false;
+    };
+  }, [text]);
+
+  useEffect(() => {
+    if (!on || lang === 'other') {
+      setState({ tokens: null, loading: false, error: '' });
+      return;
+    }
+    let alive = true;
+    setState({ tokens: null, loading: true, error: '' });
+    import('../lib/pronounce')
+      .then(({ annotateLines }) => annotateLines(text.split('\n'), lang))
+      .then((tokens) => alive && setState({ tokens, loading: false, error: '' }))
+      .catch(() => {
+        if (alive) {
+          setState({
+            tokens: null,
+            loading: false,
+            error: navigator.onLine ? "Couldn't load the pronunciation data" : 'Connect once to download the Japanese dictionary',
+          });
+        }
+      });
+    return () => {
+      alive = false;
+    };
+  }, [text, lang, on]);
+
+  const toggle = () =>
+    setOn((v) => {
+      try {
+        localStorage.setItem(PRONOUNCE_KEY, v ? '0' : '1');
+      } catch {
+        /* ignore */
+      }
+      return !v;
+    });
+
+  return { lang, on, toggle, ...state };
+}
+
+const LANG_LABEL: Record<Lang, string> = { yue: 'Cantonese', ja: 'Japanese', other: '' };
 
 const SOURCE_LABEL: Record<NonNullable<Lyrics['source']>, string> = {
   embedded: "From the song's file",
@@ -26,6 +103,12 @@ export function LyricsPanel({ lyrics, track }: { lyrics: Lyrics | null | undefin
     ref.current?.scrollTo({ top: 0 });
   }, [lyrics?.id, lyrics?.text]);
   useEffect(() => setSearching(false), [track.id]);
+
+  const lineTexts = useMemo(
+    () => (lyrics ? (lyrics.synced?.length ? lyrics.synced.map((l) => l.text) : lyrics.text.split('\n')) : []),
+    [lyrics],
+  );
+  const pron = usePronunciation(lineTexts);
 
   if (searching) return <LyricsSearch track={track} onClose={() => setSearching(false)} />;
   if (lyrics === undefined) return <div className="now-lyrics" ref={ref} />;
@@ -44,11 +127,11 @@ export function LyricsPanel({ lyrics, track }: { lyrics: Lyrics | null | undefin
   return (
     <div className="now-lyrics" ref={ref}>
       {lyrics.synced?.length ? (
-        <SyncedLyrics lines={lyrics.synced} container={ref} />
+        <SyncedLyrics lines={lyrics.synced} container={ref} tokens={pron.tokens} lang={pron.lang} />
       ) : (
         <div className="lyrics-plain">
-          {lyrics.text.split('\n').map((line, i) => (
-            <LyricLine key={i} text={line} />
+          {lineTexts.map((line, i) => (
+            <LyricLine key={i} text={line} tokens={pron.tokens?.[i]} lang={pron.lang} />
           ))}
         </div>
       )}
@@ -56,6 +139,16 @@ export function LyricsPanel({ lyrics, track }: { lyrics: Lyrics | null | undefin
         {lyrics.source && <span>{SOURCE_LABEL[lyrics.source]}{lyrics.synced?.length ? ' · synced' : ''}</span>}
         <button className="text-btn" onClick={() => setSearching(true)}>Search online</button>
       </div>
+      {pron.lang !== 'other' && (
+        <div className="lyrics-foot">
+          <span>
+            {LANG_LABEL[pron.lang]} pronunciation
+            {pron.loading && (pron.lang === 'ja' ? ' · loading dictionary…' : ' · loading…')}
+            {pron.error && ` · ${pron.error}`}
+          </span>
+          <button className="text-btn" aria-pressed={pron.on} onClick={pron.toggle}>{pron.on ? 'Hide' : 'Show'}</button>
+        </div>
+      )}
     </div>
   );
 }
@@ -139,7 +232,12 @@ function LyricsSearch({ track, onClose }: { track: Track; onClose: () => void })
   );
 }
 
-function SyncedLyrics({ lines, container }: { lines: { t: number; text: string }[]; container: React.RefObject<HTMLDivElement | null> }) {
+function SyncedLyrics({ lines, container, tokens, lang }: {
+  lines: { t: number; text: string }[];
+  container: React.RefObject<HTMLDivElement | null>;
+  tokens: Token[][] | null;
+  lang: Lang;
+}) {
   const { position } = usePlayerTime();
   const active = currentLine(lines, position);
   const lastManual = useRef(0);
@@ -180,15 +278,36 @@ function SyncedLyrics({ lines, container }: { lines: { t: number; text: string }
             if (!player.getState().playing) player.play();
           }}
         >
-          {l.text ? <LyricLine text={l.text} /> : <span className="lyric-gap">♪</span>}
+          {l.text ? <LyricLine text={l.text} tokens={tokens?.[i]} lang={lang} /> : <span className="lyric-gap">♪</span>}
         </button>
       ))}
     </div>
   );
 }
 
-/** One line of lyrics. Memoized: synced view re-renders on every time tick. */
-const LyricLine = memo(function LyricLine({ text }: { text: string }) {
+/** One line of lyrics, with readings when available. Memoized: synced view re-renders on every time tick. */
+const LyricLine = memo(function LyricLine({ text, tokens, lang }: { text: string; tokens?: Token[]; lang?: Lang }) {
   if (!text) return <div className="lyric-line blank" />;
-  return <div className="lyric-line">{text}</div>;
+  if (!tokens?.length) return <div className="lyric-line">{text}</div>;
+  return (
+    <>
+      <div className="lyric-line has-ruby">
+        {tokens.map((t, i) =>
+          t.ruby ? (
+            <span key={i}>
+              {t.prefix}
+              <ruby>
+                {t.text}
+                <rt>{t.ruby}</rt>
+              </ruby>
+              {t.suffix}
+            </span>
+          ) : (
+            <span key={i}>{(t.prefix ?? '') + t.text + (t.suffix ?? '')}</span>
+          ),
+        )}
+      </div>
+      {lang === 'ja' && <div className="lyric-roman">{romanLine(tokens)}</div>}
+    </>
+  );
 });

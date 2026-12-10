@@ -257,3 +257,10 @@ audio { display: none; }
 .lyrics-dim { color: rgba(255,255,255,.55); }
 .badge-pill { flex-shrink: 0; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 10px; background: rgba(255,255,255,.12); color: rgba(255,255,255,.7); }
 .badge-pill.on { background: var(--accent); color: #000; }
+/* pronunciation ruby (from uwu) */
+.lyric-line.has-ruby { line-height: 2.1; }
+.lyric-line ruby { ruby-position: over; }
+.lyric-line rt { font-size: 11px; font-weight: 600; letter-spacing: .02em; color: var(--accent); opacity: .95; }
+.synced-line:not(.active) .lyric-line rt { color: inherit; }
+.lyric-roman { font-size: 14px; font-weight: 500; color: rgba(255,255,255,.55); margin: -4px 0 6px; }
+.synced-line .lyric-roman { color: inherit; opacity: .8; }

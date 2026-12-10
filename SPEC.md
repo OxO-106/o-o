@@ -36,6 +36,17 @@ A personal, offline-first music player for one user's iPhone. No backend, no pay
 - Playlists: create, rename, reorder, delete.
 - Backup: export and import playlists, likes and play history as a JSON file (e.g. saved to iCloud Drive). Audio is re-imported from the original files.
 
+## Lyrics
+- Read from the song file's tags at import (plain or time-synced), or from a matching .lrc file imported with the song or later (same file name, original file name, [ti]/[ar] tags, or "Artist - Title").
+- Now Playing has a lyrics view: synced lyrics highlight and follow the song (tap a line to jump there); plain lyrics scroll.
+- Missing or poor lyrics can be searched online on demand (LRCLIB, lrclib.net). This is the app's only network feature; the chosen lyrics are saved to the song and work offline.
+- Settings → Lyrics scans songs imported before lyrics support.
+
+## Pronunciation helper (ported from the uwu project)
+- Shown above lyric lines when lyrics are Cantonese or Japanese (detected from the whole lyrics, like uwu); can be hidden.
+- Cantonese: uwu's toneless pinyin-style Jyutping spelling, using the to-jyutping library (ships with the app, works offline).
+- Japanese: furigana over kanji plus a romaji line, using uwu's okurigana, romaji and sung-reading rules on top of kuromoji. Its ~12 MB dictionary downloads the first time Japanese lyrics are shown and is then cached for offline use. The build copies it from node_modules into the site; it isn't committed.
+
 ## UI
 - Dark theme with a green-ish accent (changeable later).
 - Bottom tab bar: Home / Search / Library, with the mini-player above it.
