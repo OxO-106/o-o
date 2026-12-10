@@ -8,6 +8,7 @@ import { Header } from './components';
 import { ACCENTS, applyAccent, useLibrary } from './hooks';
 import { useShell } from './shell';
 import * as Icon from './icons';
+import { OnlineSettings } from './online';
 
 let importRunning = false;
 
@@ -169,6 +170,8 @@ export function SettingsScreen() {
           </div>
           <input ref={restoreRef} type="file" accept="application/json,.json" hidden onChange={(e) => void doRestore(e.target.files?.[0])} />
         </section>
+
+        <OnlineSettings />
 
         <section className="card col">
           <strong>Accent color</strong>

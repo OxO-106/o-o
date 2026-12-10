@@ -4,6 +4,7 @@ import { player } from '../player/player';
 import { ActionSheet, Toasts } from './components';
 import { LibraryProvider } from './hooks';
 import { ImportScreen, SettingsScreen } from './manage';
+import { DownloadsScreen } from './online';
 import { MiniPlayer, NowPlaying, QueueSheet } from './playerViews';
 import {
   AddToPlaylistScreen, AlbumScreen, AlbumsScreen, ArtistScreen, ArtistsScreen, HomeScreen, LibraryScreen,
@@ -28,6 +29,7 @@ function Screen({ route }: { route: Route }) {
     case 'liked': return <LikedScreen />;
     case 'recent': return <RecentScreen />;
     case 'import': return <ImportScreen />;
+    case 'downloads': return <DownloadsScreen />;
     case 'settings': return <SettingsScreen />;
   }
 }

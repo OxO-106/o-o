@@ -36,6 +36,13 @@ A personal, offline-first music player for one user's iPhone. No backend, no pay
 - Playlists: create, rename, reorder, delete.
 - Backup: export and import playlists, likes and play history as a JSON file (e.g. saved to iCloud Drive). Audio is re-imported from the original files.
 
+## Online search and download
+- Search shows an "Online" section under library results, from one pluggable source (`src/online/sources/`).
+- Download only, never stream. A finished download goes through the normal importer (tags first, the site's title/artist/cover as fallback, duplicates skipped).
+- Download queue: two downloads at a time, with progress, cancel and retry. The Downloads screen is reachable from Search and Library.
+- The source is someone else's site. If it doesn't allow cross-origin requests, a CORS proxy URL can be set in Settings (convention: `{proxy}?url={encoded target}`).
+- A demo source exists in dev builds only. The real site's adapter is still to be written once its URL is known.
+
 ## UI
 - Dark theme with a green-ish accent (changeable later).
 - Bottom tab bar: Home / Search / Library, with the mini-player above it.
@@ -46,4 +53,4 @@ A personal, offline-first music player for one user's iPhone. No backend, no pay
 Vite + React + TypeScript, Dexie, vite-plugin-pwa, music-metadata.
 
 ## Out of scope
-Online catalog or streaming, recommendations, lyrics, social features, equalizer, crossfade and gapless playback.
+Streaming from online sources, recommendations, lyrics, social features, equalizer, crossfade and gapless playback.

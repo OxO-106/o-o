@@ -183,51 +183,65 @@ export async function importFiles(files: File[], onProgress: (p: ImportProgress)
       continue;
     }
     try {
-      const meta = await parseBlob(item.blob, { skipPostHeaders: true });
-      const c = meta.common;
-      const title = c.title?.trim() || baseName(short);
-      const artist = c.artist?.trim() || c.albumArtist?.trim() || UNKNOWN_ARTIST;
-      const album = c.album?.trim() || UNKNOWN_ALBUM;
-      const key = dupKey({ title, artist, album, size: item.blob.size });
-      if (await db.tracks.where('dupKey').equals(key).first()) {
-        result.duplicates++;
-        continue;
-      }
-      const pic = c.picture?.[0];
-      const coverId = pic ? await saveCover(pic.data, pic.format) : '';
-      let duration = meta.format.duration ?? 0;
-      if (!duration) duration = await probeDuration(item.blob);
-
-      const id = crypto.randomUUID();
-      const fileName = `${id}.${ext}`;
-      await putAudio(fileName, item.blob);
-      const track: Track = {
-        id,
-        title,
-        artist,
-        album,
-        albumArtist: c.albumArtist?.trim() || '',
-        trackNo: c.trackNumber ?? 0,
-        discNo: c.discNumber ?? 0,
-        year: c.year ?? 0,
-        duration,
-        size: item.blob.size,
-        ext,
-        fileName,
-        coverId,
-        dupKey: key,
-        addedAt: Date.now(),
-        liked: 0,
-        likedAt: 0,
-        playCount: 0,
-        lastPlayedAt: 0,
-      };
-      await db.tracks.add(track);
-      result.added++;
+      const outcome = await importOne(item.blob, ext, short);
+      if (outcome === 'added') result.added++;
+      else result.duplicates++;
     } catch (e) {
       result.failed.push({ name: short, error: e instanceof Error ? e.message : String(e) });
     }
-  }
-  onProgress({ processed, added: result.added, current: '' });
+  }  onProgress({ processed, added: result.added, current: '' });
   return result;
+}
+
+/** Fallback info for files without tags (e.g. songs downloaded from a site). */
+export interface ImportHint {
+  title?: string;
+  artist?: string;
+  album?: string;
+  cover?: Blob;
+}
+
+/** Store one audio blob as a track. Tags in the file win; hints fill the gaps. */
+export async function importOne(blob: Blob, ext: string, name: string, hint: ImportHint = {}): Promise<'added' | 'duplicate'> {
+  const meta = await parseBlob(blob, { skipPostHeaders: true });
+  const c = meta.common;
+  const title = c.title?.trim() || hint.title?.trim() || baseName(name);
+  const artist = c.artist?.trim() || c.albumArtist?.trim() || hint.artist?.trim() || UNKNOWN_ARTIST;
+  const album = c.album?.trim() || hint.album?.trim() || UNKNOWN_ALBUM;
+  const key = dupKey({ title, artist, album, size: blob.size });
+  if (await db.tracks.where('dupKey').equals(key).first()) return 'duplicate';
+
+  const pic = c.picture?.[0];
+  let coverId = pic ? await saveCover(pic.data, pic.format) : '';
+  if (!coverId && hint.cover) coverId = await saveCover(new Uint8Array(await hint.cover.arrayBuffer()), hint.cover.type);
+  let duration = meta.format.duration ?? 0;
+  if (!duration) duration = await probeDuration(blob);
+
+  const id = crypto.randomUUID();
+  const fileName = `${id}.${ext}`;
+  await putAudio(fileName, blob);
+  void requestPersist();
+  const track: Track = {
+    id,
+    title,
+    artist,
+    album,
+    albumArtist: c.albumArtist?.trim() || '',
+    trackNo: c.trackNumber ?? 0,
+    discNo: c.discNumber ?? 0,
+    year: c.year ?? 0,
+    duration,
+    size: blob.size,
+    ext,
+    fileName,
+    coverId,
+    dupKey: key,
+    addedAt: Date.now(),
+    liked: 0,
+    likedAt: 0,
+    playCount: 0,
+    lastPlayedAt: 0,
+  };
+  await db.tracks.add(track);
+  return 'added';
 }

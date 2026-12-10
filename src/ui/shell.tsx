@@ -16,6 +16,7 @@ export type Route =
   | { name: 'liked' }
   | { name: 'recent' }
   | { name: 'import' }
+  | { name: 'downloads' }
   | { name: 'settings' };
 
 export type Tab = 'home' | 'search' | 'library';
