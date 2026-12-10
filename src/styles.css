@@ -17,14 +17,21 @@
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); overscroll-behavior: none; }
+/* iOS Home Screen apps with viewport-fit=cover + black-translucent start with a viewport
+   that is short by the status-bar height, and WebKit clips fixed content at that edge.
+   Making the page taller than that short viewport makes iOS hand over the full screen.
+   min() keeps it from overshooting (and scrolling) where the bug doesn't occur. */
+@media (display-mode: standalone) {
+  html { min-height: min(100lvh, calc(100% + env(safe-area-inset-top, 0px))); }
+}
 body { overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
 input { font: inherit; color: inherit; -webkit-user-select: text; user-select: text; }
 h1, h2 { margin: 0; }
 audio { display: none; }
 
-.app { position: fixed; top: 0; left: 0; right: 0; height: var(--app-h, 100%); display: flex; flex-direction: column; overflow: hidden; }
+.app { position: fixed; inset: 0; display: flex; flex-direction: column; overflow: hidden; }
 .main { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-top: var(--safe-top); padding-bottom: calc(var(--mini-h) + 16px); animation: fade-in .18s ease-out; }
 @keyframes fade-in { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
 .screen { max-width: 760px; margin: 0 auto; }

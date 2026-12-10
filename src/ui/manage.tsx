@@ -187,8 +187,55 @@ export function SettingsScreen() {
           <button className="pill danger wide" disabled={!tracks.length} onClick={() => void deleteAll()}><Icon.Trash size={18} /> Delete all music</button>
         </section>
 
+        <DisplayInfo />
+
         <p className="muted small center">o-o v{__APP_VERSION__} · everything stays on this phone</p>
       </div>
     </div>
+  );
+}
+
+/** Screen measurements, to diagnose iOS layout bugs from a screenshot. */
+function DisplayInfo() {
+  const [info, setInfo] = useState('');
+  useEffect(() => {
+    const probe = document.createElement('div');
+    probe.style.cssText =
+      'position:fixed;visibility:hidden;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)';
+    document.body.appendChild(probe);
+    const measure = () => {
+      const cs = getComputedStyle(probe);
+      const r = (sel: string) => document.querySelector(sel)?.getBoundingClientRect();
+      const standalone =
+        (navigator as Navigator & { standalone?: boolean }).standalone === true ||
+        matchMedia('(display-mode: standalone)').matches;
+      setInfo(
+        [
+          `standalone ${standalone}`,
+          `screen ${screen.width}x${screen.height}`,
+          `inner ${innerWidth}x${innerHeight}`,
+          `visual ${Math.round(visualViewport?.height ?? 0)}`,
+          `client ${document.documentElement.clientHeight}`,
+          `html ${Math.round(document.documentElement.getBoundingClientRect().height)}`,
+          `safe top ${cs.paddingTop} bottom ${cs.paddingBottom}`,
+          `app bottom ${Math.round(r('.app')?.bottom ?? 0)}`,
+          `tabbar ${Math.round(r('.tabbar')?.top ?? 0)}-${Math.round(r('.tabbar')?.bottom ?? 0)}`,
+        ].join(' · '),
+      );
+    };
+    measure();
+    const t = setTimeout(measure, 1500);
+    addEventListener('resize', measure);
+    return () => {
+      clearTimeout(t);
+      removeEventListener('resize', measure);
+      probe.remove();
+    };
+  }, []);
+  return (
+    <details className="card col">
+      <summary className="muted small">Display info</summary>
+      <code className="small muted" style={{ wordBreak: 'break-word' }}>{info}</code>
+    </details>
   );
 }
