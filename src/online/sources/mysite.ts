@@ -4,6 +4,7 @@ import type { OnlineResult, OnlineSource } from '../source';
 
 const BASE = 'https://tracks.monochrome.st';
 const SEARCH_LIMIT = 25;
+const SEARCH_API = 'https://search-api.monochrome.st';
 
 type MonochromeArtist = {
   name?: string;
@@ -102,7 +103,7 @@ export const monochrome: OnlineSource = {
     if (!q) return [];
 
     const url =
-      `${BASE}/search/tracks?q=${encodeURIComponent(q)}` +
+      `${SEARCH_API}/search/tracks?q=${encodeURIComponent(q)}` +
       `&limit=${SEARCH_LIMIT}`;
 
     const response = (
