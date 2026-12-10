@@ -1,0 +1,91 @@
+import { useEffect } from 'react';
+import { useRegisterSW } from 'virtual:pwa-register/react';
+import { player } from '../player/player';
+import { ActionSheet, Toasts } from './components';
+import { LibraryProvider } from './hooks';
+import { ImportScreen, SettingsScreen } from './manage';
+import { MiniPlayer, NowPlaying, QueueSheet } from './playerViews';
+import {
+  AddToPlaylistScreen, AlbumScreen, AlbumsScreen, ArtistScreen, ArtistsScreen, HomeScreen, LibraryScreen,
+  LikedScreen, PlaylistScreen, PlaylistsScreen, RecentScreen, SearchScreen, SongsScreen,
+} from './screens';
+import { ShellProvider, useShell, type Route, type Tab } from './shell';
+import * as Icon from './icons';
+
+function Screen({ route }: { route: Route }) {
+  switch (route.name) {
+    case 'home': return <HomeScreen />;
+    case 'search': return <SearchScreen />;
+    case 'library': return <LibraryScreen />;
+    case 'songs': return <SongsScreen />;
+    case 'albums': return <AlbumsScreen />;
+    case 'album': return <AlbumScreen albumKey={route.key} />;
+    case 'artists': return <ArtistsScreen />;
+    case 'artist': return <ArtistScreen name={route.artist} />;
+    case 'playlists': return <PlaylistsScreen />;
+    case 'playlist': return <PlaylistScreen id={route.id} />;
+    case 'addToPlaylist': return <AddToPlaylistScreen id={route.id} />;
+    case 'liked': return <LikedScreen />;
+    case 'recent': return <RecentScreen />;
+    case 'import': return <ImportScreen />;
+    case 'settings': return <SettingsScreen />;
+  }
+}
+
+const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
+  { id: 'home', label: 'Home', icon: <Icon.Home /> },
+  { id: 'search', label: 'Search', icon: <Icon.Search /> },
+  { id: 'library', label: 'Library', icon: <Icon.Library /> },
+];
+
+function UpdateBanner() {
+  const { needRefresh: [needRefresh], updateServiceWorker } = useRegisterSW();
+  if (!needRefresh) return null;
+  return (
+    <div className="update-banner">
+      <span>A new version of o-o is ready.</span>
+      <button className="pill accent" onClick={() => void updateServiceWorker(true)}>Reload</button>
+    </div>
+  );
+}
+
+function Frame() {
+  const { tab, setTab, stack, toast } = useShell();
+  const route = stack[stack.length - 1];
+
+  useEffect(() => {
+    player.onError = toast;
+  }, [toast]);
+
+  return (
+    <div className="app">
+      <UpdateBanner />
+      <main className="main" key={`${tab}-${stack.length}`}>
+        <Screen route={route} />
+      </main>
+      <MiniPlayer />
+      <nav className="tabbar">
+        {TABS.map((t) => (
+          <button key={t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>
+            {t.icon}
+            <span>{t.label}</span>
+          </button>
+        ))}
+      </nav>
+      <NowPlaying />
+      <QueueSheet />
+      <ActionSheet />
+      <Toasts />
+    </div>
+  );
+}
+
+export function App() {
+  return (
+    <LibraryProvider>
+      <ShellProvider>
+        <Frame />
+      </ShellProvider>
+    </LibraryProvider>
+  );
+}

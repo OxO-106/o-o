@@ -1,0 +1,176 @@
+// Everything that changes the library, in one place.
+import { db, type Playlist } from './db';
+import { deleteAudio } from './audioStore';
+import type { Track } from './library';
+
+export async function toggleLike(id: string): Promise<void> {
+  const t = await db.tracks.get(id);
+  if (!t) return;
+  await db.tracks.update(id, t.liked ? { liked: 0, likedAt: 0 } : { liked: 1, likedAt: Date.now() });
+}
+
+export async function recordPlay(id: string): Promise<void> {
+  const at = Date.now();
+  await db.transaction('rw', db.tracks, db.plays, async () => {
+    const t = await db.tracks.get(id);
+    if (!t) return;
+    await db.tracks.update(id, { playCount: t.playCount + 1, lastPlayedAt: at });
+    await db.plays.add({ trackId: id, at });
+  });
+}
+
+export async function fixDuration(id: string, duration: number): Promise<void> {
+  if (Number.isFinite(duration) && duration > 0) await db.tracks.update(id, { duration });
+}
+
+const deleteListeners = new Set<(ids: Set<string>) => void>();
+export function onTracksDeleted(fn: (ids: Set<string>) => void): () => void {
+  deleteListeners.add(fn);
+  return () => deleteListeners.delete(fn);
+}
+
+export async function deleteTracks(ids: string[]): Promise<void> {
+  if (!ids.length) return;
+  const idSet = new Set(ids);
+  const tracks = (await db.tracks.bulkGet(ids)).filter((t): t is Track => !!t);
+  await db.transaction('rw', [db.tracks, db.plays, db.playlists, db.covers], async () => {
+    await db.tracks.bulkDelete(ids);
+    await db.plays.where('trackId').anyOf(ids).delete();
+    const playlists = await db.playlists.toArray();
+    for (const p of playlists) {
+      const kept = p.trackIds.filter((t) => !idSet.has(t));
+      if (kept.length !== p.trackIds.length) await db.playlists.update(p.id, { trackIds: kept, updatedAt: Date.now() });
+    }
+    // Drop covers no remaining track uses.
+    const coverIds = [...new Set(tracks.map((t) => t.coverId).filter(Boolean))];
+    for (const c of coverIds) {
+      if ((await db.tracks.filter((t) => t.coverId === c).count()) === 0) await db.covers.delete(c);
+    }
+  });
+  for (const fn of deleteListeners) fn(idSet);
+  for (const t of tracks) await deleteAudio(t.fileName);
+}
+
+// ---------- playlists ----------
+
+export async function createPlaylist(name: string, trackIds: string[] = []): Promise<string> {
+  const id = crypto.randomUUID();
+  const now = Date.now();
+  await db.playlists.add({ id, name: name.trim() || 'New Playlist', trackIds, createdAt: now, updatedAt: now });
+  return id;
+}
+
+export async function renamePlaylist(id: string, name: string): Promise<void> {
+  await db.playlists.update(id, { name: name.trim() || 'Untitled', updatedAt: Date.now() });
+}
+
+export async function deletePlaylist(id: string): Promise<void> {
+  await db.playlists.delete(id);
+}
+
+export async function addToPlaylist(id: string, trackIds: string[]): Promise<number> {
+  const p = await db.playlists.get(id);
+  if (!p) return 0;
+  await db.playlists.update(id, { trackIds: [...p.trackIds, ...trackIds], updatedAt: Date.now() });
+  return trackIds.length;
+}
+
+export async function setPlaylistTracks(id: string, trackIds: string[]): Promise<void> {
+  await db.playlists.update(id, { trackIds, updatedAt: Date.now() });
+}
+
+// ---------- backup ----------
+
+interface BackupV1 {
+  app: 'o-o';
+  version: 1;
+  exportedAt: string;
+  tracks: { key: string; title: string; artist: string; album: string; liked: number; likedAt: number; playCount: number; lastPlayedAt: number }[];
+  playlists: { name: string; createdAt: number; tracks: string[] }[];
+  plays: { key: string; at: number }[];
+}
+
+export async function exportBackup(): Promise<Blob> {
+  const [tracks, playlists, plays] = await Promise.all([db.tracks.toArray(), db.playlists.toArray(), db.plays.toArray()]);
+  const keyOf = new Map(tracks.map((t) => [t.id, t.dupKey]));
+  const data: BackupV1 = {
+    app: 'o-o',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    tracks: tracks.map((t) => ({
+      key: t.dupKey, title: t.title, artist: t.artist, album: t.album,
+      liked: t.liked, likedAt: t.likedAt, playCount: t.playCount, lastPlayedAt: t.lastPlayedAt,
+    })),
+    playlists: playlists.map((p: Playlist) => ({
+      name: p.name, createdAt: p.createdAt, tracks: p.trackIds.map((id) => keyOf.get(id)).filter((k): k is string => !!k),
+    })),
+    plays: plays.map((p) => ({ key: keyOf.get(p.trackId) ?? '', at: p.at })).filter((p) => p.key),
+  };
+  return new Blob([JSON.stringify(data)], { type: 'application/json' });
+}
+
+export interface RestoreResult {
+  matched: number;
+  missing: number;
+  playlists: number;
+}
+
+/** Merge a backup into the current library. Songs are matched by title/artist/album/size. */
+export async function restoreBackup(file: Blob): Promise<RestoreResult> {
+  const data = JSON.parse(await file.text()) as BackupV1;
+  if (data?.app !== 'o-o' || data.version !== 1) throw new Error('Not an o-o backup file');
+  const tracks = await db.tracks.toArray();
+  const byKey = new Map(tracks.map((t) => [t.dupKey, t]));
+  let matched = 0;
+  let missing = 0;
+  let playlistCount = 0;
+  await db.transaction('rw', db.tracks, db.playlists, db.plays, async () => {
+    for (const b of data.tracks) {
+      const t = byKey.get(b.key);
+      if (!t) {
+        missing++;
+        continue;
+      }
+      matched++;
+      await db.tracks.update(t.id, {
+        liked: t.liked || b.liked ? 1 : 0,
+        likedAt: Math.max(t.likedAt, b.likedAt),
+        playCount: Math.max(t.playCount, b.playCount),
+        lastPlayedAt: Math.max(t.lastPlayedAt, b.lastPlayedAt),
+      });
+    }
+    const existing = await db.playlists.toArray();
+    for (const p of data.playlists) {
+      const ids = p.tracks.map((k) => byKey.get(k)?.id).filter((x): x is string => !!x);
+      const same = existing.find((e) => e.name === p.name);
+      if (same) await db.playlists.update(same.id, { trackIds: ids, updatedAt: Date.now() });
+      else await db.playlists.add({ id: crypto.randomUUID(), name: p.name, trackIds: ids, createdAt: p.createdAt, updatedAt: Date.now() });
+      playlistCount++;
+    }
+    const seen = new Set((await db.plays.toArray()).map((p) => `${p.trackId}@${p.at}`));
+    const newPlays = data.plays
+      .map((p) => ({ trackId: byKey.get(p.key)?.id ?? '', at: p.at }))
+      .filter((p) => p.trackId && !seen.has(`${p.trackId}@${p.at}`));
+    await db.plays.bulkAdd(newPlays);
+  });
+  return { matched, missing, playlists: playlistCount };
+}
+
+/** Hand a file to the user: iOS share sheet ("Save to Files") when possible, download otherwise. */
+export async function saveFile(blob: Blob, name: string): Promise<void> {
+  const file = new File([blob], name, { type: blob.type });
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] });
+      return;
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return;
+    }
+  }
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
