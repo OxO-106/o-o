@@ -106,10 +106,13 @@ class Player {
   private async resolve(trackId: string): Promise<{ url: string; track: Track } | null> {
     const track = await db.tracks.get(trackId);
     if (!track) return null;
-    const blob = await getAudio(track.fileName);
-    if (!blob) return null;
-    const typed = blob.type ? blob : new Blob([blob], { type: mimeFor(track.ext) });
-    return { url: URL.createObjectURL(typed), track };
+    const file = await getAudio(track.fileName);
+    if (!file) return null;
+    // Copy the bytes into memory. iOS Safari streams a blob URL that points at an OPFS file without
+    // range support, so setting currentTime (scrubbing, tapping a lyric) was silently ignored there.
+    const bytes = await file.arrayBuffer();
+    const blob = new Blob([bytes], { type: file.type || mimeFor(track.ext) });
+    return { url: URL.createObjectURL(blob), track };
   }
 
   /** Load the queue's current entry. Uses the preloaded file when it matches. */
@@ -254,8 +257,20 @@ class Player {
   }
 
   seek(t: number) {
-    if (!this.audio.src) return;
-    this.audio.currentTime = Math.max(0, t);
+    t = Math.max(0, t);
+    if (!this.audio.src) {
+      // Nothing loaded yet (e.g. paused after relaunch): remember it so Play starts there.
+      this.time = { ...this.time, position: t };
+      this.timeListeners.forEach((f) => f());
+      return;
+    }
+    if (this.audio.seekable.length === 0 && this.audio.readyState >= HTMLMediaElement.HAVE_METADATA) {
+      // The browser can't jump inside this source; reload it starting at the new position.
+      this.dropPreload();
+      void this.load(!this.audio.paused, t);
+      return;
+    }
+    this.audio.currentTime = t;
     this.onTime();
   }
 
