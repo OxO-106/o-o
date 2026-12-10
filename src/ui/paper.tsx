@@ -411,7 +411,7 @@ export function PaperNowPlaying() {
               </div>
               <div className="pp-ctl">
                 <button className="side" aria-label="上一首" onClick={() => player.prev()}>{PIcon.prev()}</button>
-                <button className="main" aria-label={playing ? '暂停' : '播放'} onClick={() => player.toggle()}>{playing ? PIcon.pause(16) : PIcon.play(16)}{playing ? '暂停' : '播放'}</button>
+                <button className="play" aria-label={playing ? '暂停' : '播放'} onClick={() => player.toggle()}>{playing ? PIcon.pause(16) : PIcon.play(16)}{playing ? '暂停' : '播放'}</button>
                 <button className="side" aria-label="下一首" onClick={() => player.next()}>{PIcon.next()}</button>
               </div>
             </div>
@@ -432,7 +432,7 @@ export function PaperNowPlaying() {
                   <Scrub />
                   <div className="pp-ctl">
                     <button className="side" aria-label="上一首" onClick={() => player.prev()}>{PIcon.prev()}</button>
-                    <button className="main" aria-label={playing ? '暂停' : '播放'} onClick={() => player.toggle()}>{playing ? PIcon.pause(16) : PIcon.play(16)}{playing ? '暂停' : '播放'}</button>
+                    <button className="play" aria-label={playing ? '暂停' : '播放'} onClick={() => player.toggle()}>{playing ? PIcon.pause(16) : PIcon.play(16)}{playing ? '暂停' : '播放'}</button>
                     <button className="side" aria-label="下一首" onClick={() => player.next()}>{PIcon.next()}</button>
                   </div>
                   <div className="pp-rule" />

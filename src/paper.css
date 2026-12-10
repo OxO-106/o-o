@@ -147,7 +147,7 @@
 .pp-ctl { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; gap: 10px; }
 .pp-ctl button { height: 52px; border: 1px solid var(--p-ink); background: var(--p-paper); color: var(--p-ink); display: flex; align-items: center; justify-content: center; gap: 8px; }
 .pp-ctl button.side { width: 64px; }
-.pp-ctl button.main { flex: 1; max-width: 140px; background: var(--p-ink); color: var(--p-paper); font-size: 13px; letter-spacing: .14em; }
+.pp-ctl button.play { flex: 1; max-width: 140px; background: var(--p-ink); color: var(--p-paper); font-size: 13px; letter-spacing: .14em; }
 .pp-line { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 6px 0; font-size: 13px; color: var(--p-ink); }
 .pp-line .pp-lead { border-bottom-color: var(--p-dot); }
 .pp-line .on { color: var(--p-accent); }
