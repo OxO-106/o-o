@@ -68,6 +68,15 @@ export default defineConfig({
               cacheableResponse: { statuses: [0, 200] },
             },
           },
+          {
+            // 京华老宋体 pieces for the Paper look (fetched on demand, then kept for offline)
+            urlPattern: ({ url }) => url.pathname.startsWith('/o-o/fonts/'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'kinghwa-font',
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
         ],
       },
     }),

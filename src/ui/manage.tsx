@@ -1,5 +1,6 @@
 // Import and Settings screens.
 import { useEffect, useRef, useState } from 'react';
+import { setLook, useLook } from './look';
 import { deleteTracks, exportBackup, restoreBackup, saveFile } from '../lib/actions';
 import { storageEstimate, requestPersist } from '../lib/audioStore';
 import type { ImportProgress, ImportResult, LyricsScanResult } from '../lib/importer';
@@ -185,8 +186,10 @@ export function SettingsScreen() {
           <input ref={restoreRef} type="file" accept="application/json,.json" hidden onChange={(e) => void doRestore(e.target.files?.[0])} />
         </section>
 
+        <LookCard />
+
         <section className="card col">
-          <strong>Accent color</strong>
+          <strong>Accent color <span className="muted small">(Classic look)</span></strong>
           <div className="swatches">
             {ACCENTS.map((c) => (
               <button key={c} className="swatch" style={{ background: c }} aria-label={c} onClick={() => applyAccent(c)} />
@@ -208,6 +211,21 @@ export function SettingsScreen() {
 }
 
 /** Screen measurements, to diagnose iOS layout bugs from a screenshot. */
+/** Switch between the Paper look and the original Classic look. */
+function LookCard() {
+  const look = useLook();
+  return (
+    <section className="card col">
+      <strong>外观 · Look</strong>
+      <div className="segmented look-switch">
+        <button className={look === 'paper' ? 'on' : ''} onClick={() => setLook('paper')}>纸本 Paper</button>
+        <button className={look === 'classic' ? 'on' : ''} onClick={() => setLook('classic')}>Classic</button>
+      </div>
+      <div className="muted small">Paper: 京华老宋体 on ivory paper, receipts for the player. Classic: the original dark look. Switch any time.</div>
+    </section>
+  );
+}
+
 function DisplayInfo() {
   const [info, setInfo] = useState('');
   useEffect(() => {

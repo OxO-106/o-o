@@ -1,5 +1,5 @@
 :root {
-  --accent: #1ed760;
+  --accent: var(--classic-accent, #1ed760);
   --bg: #0b0b0d;
   --bg-2: #151518;
   --bg-3: #1f1f24;
@@ -264,3 +264,4 @@ audio { display: none; }
 .synced-line:not(.active) .lyric-line rt { color: inherit; }
 .lyric-roman { font-size: 14px; font-weight: 500; color: rgba(255,255,255,.55); margin: -4px 0 6px; }
 .synced-line .lyric-roman { color: inherit; opacity: .8; }
+.look-switch { padding: 0; }

@@ -95,7 +95,7 @@ export function useCoverUrl(id: string | undefined, size: 'thumb' | 'full' = 'th
 export const ACCENTS = ['#1ed760', '#4ade80', '#38bdf8', '#a78bfa', '#f472b6', '#fb923c', '#facc15', '#f87171'];
 
 export function applyAccent(color: string) {
-  document.documentElement.style.setProperty('--accent', color);
+  document.documentElement.style.setProperty('--classic-accent', color);
   try {
     localStorage.setItem('o-o:accent', color);
   } catch {
@@ -106,7 +106,7 @@ export function applyAccent(color: string) {
 export function loadAccent() {
   try {
     const c = localStorage.getItem('o-o:accent');
-    if (c) document.documentElement.style.setProperty('--accent', c);
+    if (c) document.documentElement.style.setProperty('--classic-accent', c);
   } catch {
     /* ignore */
   }

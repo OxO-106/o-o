@@ -11,6 +11,7 @@ import type { Lang, Token } from '../lib/pronounce/model';
 import { player } from '../player/player';
 import { usePlayerTime } from './hooks';
 import { useShell } from './shell';
+import { useLook } from './look';
 import * as Icon from './icons';
 
 /** How long auto-scroll waits after the user scrolls the lyrics themselves. */
@@ -112,6 +113,19 @@ const SOURCE_LABEL: Record<NonNullable<Lyrics['source']>, string> = {
   online: 'From LRCLIB',
 };
 
+/** Labels for the Paper look, which is in Simplified Chinese. */
+const ZH = {
+  none: '这首歌没有歌词。',
+  noneHint: '歌曲文件里带的歌词，或同名的 .lrc 文件，会显示在这里。',
+  search: '网上搜索',
+  synced: ' · 同步',
+  source: { embedded: '来自歌曲文件', lrc: '来自 .lrc 文件', online: '来自 LRCLIB' } as Record<NonNullable<Lyrics['source']>, string>,
+  yue: '粤语读音 · 只对本曲',
+  ja: '日语读音 · 假名 + 罗马字',
+  loading: ' · 加载中…',
+  loadingDict: ' · 正在下载词典…',
+};
+
 export function LyricsPanel({ lyrics, track }: { lyrics: Lyrics | null | undefined; track: Track }) {
   const ref = useRef<HTMLDivElement>(null);
   const [searching, setSearching] = useState(false);
@@ -125,6 +139,7 @@ export function LyricsPanel({ lyrics, track }: { lyrics: Lyrics | null | undefin
     [lyrics],
   );
   const pron = usePronunciation(lineTexts, !!track.cantonese, (on) => void setCantonese(track.id, on));
+  const paper = useLook() === 'paper';
 
   if (searching) return <LyricsSearch track={track} onClose={() => setSearching(false)} />;
   if (lyrics === undefined) return <div className="now-lyrics" ref={ref} />;
@@ -133,9 +148,9 @@ export function LyricsPanel({ lyrics, track }: { lyrics: Lyrics | null | undefin
       <div className="now-lyrics" ref={ref}>
         <div className="lyrics-empty">
           <Icon.Lyrics size={32} />
-          <p>No lyrics for this song.</p>
-          <p className="small">Lyrics show up here when they're in the song's file or in a matching .lrc file.</p>
-          <button className="pill" onClick={() => setSearching(true)}><Icon.Search size={18} /> Search online</button>
+          <p>{paper ? ZH.none : 'No lyrics for this song.'}</p>
+          <p className="small">{paper ? ZH.noneHint : "Lyrics show up here when they're in the song's file or in a matching .lrc file."}</p>
+          <button className="pill" onClick={() => setSearching(true)}><Icon.Search size={18} /> {paper ? ZH.search : 'Search online'}</button>
         </div>
       </div>
     );
@@ -143,19 +158,31 @@ export function LyricsPanel({ lyrics, track }: { lyrics: Lyrics | null | undefin
   return (
     <div className="now-lyrics" ref={ref}>
       {lyrics.synced?.length ? (
-        <SyncedLyrics lines={lyrics.synced} container={ref} tokens={pron.tokens} lang={pron.lang} />
+        <SyncedLyrics lines={lyrics.synced} container={ref} tokens={pron.tokens} lang={pron.lang} columns={paper} />
       ) : (
         <div className="lyrics-plain">
           {lineTexts.map((line, i) => (
-            <LyricLine key={i} text={line} tokens={pron.tokens?.[i]} lang={pron.lang} />
+            <LyricLine key={i} text={line} tokens={pron.tokens?.[i]} lang={pron.lang} columns={paper} />
           ))}
         </div>
       )}
       <div className="lyrics-foot">
-        {lyrics.source && <span>{SOURCE_LABEL[lyrics.source]}{lyrics.synced?.length ? ' · synced' : ''}</span>}
-        <button className="text-btn" onClick={() => setSearching(true)}>Search online</button>
+        {lyrics.source && <span>{(paper ? ZH.source : SOURCE_LABEL)[lyrics.source]}{lyrics.synced?.length ? (paper ? ZH.synced : ' · synced') : ''}</span>}
+        <button className="text-btn" onClick={() => setSearching(true)}>{paper ? ZH.search + ' →' : 'Search online'}</button>
       </div>
-      {pron.lang !== 'other' && (
+      {pron.lang !== 'other' && paper && (
+        <div className="lyrics-foot">
+          <span>
+            {pron.lang === 'yue' ? ZH.yue : ZH.ja}
+            {pron.loading && (pron.lang === 'ja' ? ZH.loadingDict : ZH.loading)}
+            {pron.error && ` · ${pron.error}`}
+          </span>
+          <button className={`pp-key ${pron.on ? '' : 'ghost'}`} aria-pressed={pron.on} onClick={pron.toggle}>
+            {pron.lang === 'yue' ? (pron.on ? '关闭' : '开启') : pron.on ? '隐藏' : '显示'}
+          </button>
+        </div>
+      )}
+      {pron.lang !== 'other' && !paper && (
         <div className="lyrics-foot">
           <span>
             {pron.lang === 'yue' ? 'Cantonese readings for this song' : `${LANG_LABEL[pron.lang]} pronunciation`}
@@ -250,11 +277,12 @@ function LyricsSearch({ track, onClose }: { track: Track; onClose: () => void })
   );
 }
 
-function SyncedLyrics({ lines, container, tokens, lang }: {
+function SyncedLyrics({ lines, container, tokens, lang, columns }: {
   lines: { t: number; text: string }[];
   container: React.RefObject<HTMLDivElement | null>;
   tokens: Token[][] | null;
   lang: Lang;
+  columns?: boolean;
 }) {
   const { position } = usePlayerTime();
   const active = currentLine(lines, position);
@@ -296,7 +324,7 @@ function SyncedLyrics({ lines, container, tokens, lang }: {
             if (!player.getState().playing) player.play();
           }}
         >
-          {l.text ? <LyricLine text={l.text} tokens={tokens?.[i]} lang={lang} /> : <span className="lyric-gap">♪</span>}
+          {l.text ? <LyricLine text={l.text} tokens={tokens?.[i]} lang={lang} columns={columns} /> : <span className="lyric-gap">♪</span>}
         </button>
       ))}
     </div>
@@ -304,9 +332,10 @@ function SyncedLyrics({ lines, container, tokens, lang }: {
 }
 
 /** One line of lyrics, with readings when available. Memoized: synced view re-renders on every time tick. */
-const LyricLine = memo(function LyricLine({ text, tokens, lang }: { text: string; tokens?: Token[]; lang?: Lang }) {
+const LyricLine = memo(function LyricLine({ text, tokens, lang, columns }: { text: string; tokens?: Token[]; lang?: Lang; columns?: boolean }) {
   if (!text) return <div className="lyric-line blank" />;
   if (!tokens?.length) return <div className="lyric-line">{text}</div>;
+  if (columns) return <ColumnLine tokens={tokens} roman={lang === 'ja'} />;
   return (
     <>
       <div className="lyric-line has-ruby">
@@ -329,3 +358,37 @@ const LyricLine = memo(function LyricLine({ text, tokens, lang }: { text: string
     </>
   );
 });
+
+/**
+ * Paper look: every word is its own column (reading over the characters it belongs to, romaji under
+ * the word), so readings can never slide away from their characters the way ruby text sometimes does.
+ */
+function ColumnLine({ tokens, roman }: { tokens: Token[]; roman: boolean }) {
+  const plain = (s: string, key: string) =>
+    [...s].map((ch, j) =>
+      /\s/.test(ch) ? <span key={`${key}-${j}`} className="pp-sp" /> : <span key={`${key}-${j}`} className="pp-ch"><i /><b>{ch}</b></span>,
+    );
+  return (
+    <div className="lyric-line pp-ln">
+      {tokens.map((t, i) => {
+        const hasWord = t.ruby || t.roman;
+        if (!hasWord) {
+          // punctuation, spaces, English: plain characters (with an empty romaji slot to keep the baseline)
+          if (!roman) return <span key={i} className="pp-base">{plain(t.text, String(i))}</span>;
+          if (!t.text.trim()) return <span key={i} className="pp-sp" />;
+          return <span key={i} className="pp-wd"><span className="pp-base">{plain(t.text, String(i))}</span><u>{' '}</u></span>;
+        }
+        return (
+          <span key={i} className="pp-wd">
+            <span className="pp-base">
+              {plain(t.prefix ?? '', `${i}p`)}
+              {t.ruby ? <span className="pp-ch"><i>{t.ruby}</i><b>{t.text}</b></span> : plain(t.text, `${i}t`)}
+              {plain(t.suffix ?? '', `${i}s`)}
+            </span>
+            {roman && <u>{t.roman ?? ' '}</u>}
+          </span>
+        );
+      })}
+    </div>
+  );
+}

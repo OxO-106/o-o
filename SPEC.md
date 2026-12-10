@@ -49,9 +49,10 @@ A personal, offline-first music player for one user's iPhone. No backend, no pay
 - Japanese: furigana over kanji plus a romaji line, using uwu's okurigana, romaji and sung-reading rules on top of kuromoji. Its ~12 MB dictionary downloads the first time Japanese lyrics are shown and is then cached for offline use. The build copies it from node_modules into the site; it isn't committed.
 
 ## UI
-- Dark theme with a green-ish accent (changeable later).
-- Bottom tab bar: Home / Search / Library, with the mini-player above it.
-- Home shows Recently Played, Liked Songs and recently added albums.
+Two looks, switchable any time in Settings (remembered on the phone):
+- **Paper** (default): Simplified Chinese, 京华老宋体, palette 象牙白 + 霜地. Home is typed paper (Liked / Shuffle cards, recently played list); Search is a query slip and Library an index, both receipts; Now Playing and Lyrics are receipts with outlined controls; icon-only tab bar with an underline. Lyric readings are laid out in columns (reading / word / romaji) so they stay over their characters. Deeper screens (album, playlist, settings, import) reuse the Classic layouts in Paper colours.
+- **Classic**: the original dark theme with a changeable accent colour, tab bar Home / Search / Library, Home with Recently Played and recently added albums.
+- The font is cut into ~250 KB pieces by unicode-range (scripts/make-font.py → public/fonts/kinghwa, committed); pages fetch only the pieces they use, and the rest are fetched once in the background and cached for offline use.
 - Simple generated Home Screen icon.
 
 ## Stack

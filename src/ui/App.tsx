@@ -10,9 +10,16 @@ import {
   LikedScreen, PlaylistScreen, PlaylistsScreen, RecentScreen, SearchScreen, SongsScreen,
 } from './screens';
 import { ShellProvider, useShell, type Route, type Tab } from './shell';
+import { useLook } from './look';
+import { PaperHome, PaperLibrary, PaperMini, PaperNowPlaying, PaperSearch, PaperTabBar } from './paper';
 import * as Icon from './icons';
 
-function Screen({ route }: { route: Route }) {
+function Screen({ route, paper }: { route: Route; paper: boolean }) {
+  if (paper) {
+    if (route.name === 'home') return <PaperHome />;
+    if (route.name === 'search') return <PaperSearch />;
+    if (route.name === 'library') return <PaperLibrary />;
+  }
   switch (route.name) {
     case 'home': return <HomeScreen />;
     case 'search': return <SearchScreen />;
@@ -50,6 +57,7 @@ function UpdateBanner() {
 
 function Frame() {
   const { tab, setTab, stack, toast } = useShell();
+  const paper = useLook() === 'paper';
   const route = stack[stack.length - 1];
 
   useEffect(() => {
@@ -60,18 +68,28 @@ function Frame() {
     <div className="app">
       <UpdateBanner />
       <main className="main" key={`${tab}-${stack.length}`}>
-        <Screen route={route} />
+        <Screen route={route} paper={paper} />
       </main>
-      <MiniPlayer />
-      <nav className="tabbar">
-        {TABS.map((t) => (
-          <button key={t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>
-            {t.icon}
-            <span>{t.label}</span>
-          </button>
-        ))}
-      </nav>
-      <NowPlaying />
+      {paper ? (
+        <>
+          <PaperMini />
+          <PaperTabBar />
+          <PaperNowPlaying />
+        </>
+      ) : (
+        <>
+          <MiniPlayer />
+          <nav className="tabbar">
+            {TABS.map((t) => (
+              <button key={t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)}>
+                {t.icon}
+                <span>{t.label}</span>
+              </button>
+            ))}
+          </nav>
+          <NowPlaying />
+        </>
+      )}
       <QueueSheet />
       <ActionSheet />
       <Toasts />
