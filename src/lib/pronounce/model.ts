@@ -5,6 +5,8 @@ export interface Token {
   text: string;
   ruby?: string;
   roman?: string;
+  /** The romaji split by syllable (ki · mi), for layouts that space them out. */
+  syllables?: string[];
   /** Kana before/after the kanji that the ruby belongs to (e.g. い in 会い). */
   prefix?: string;
   suffix?: string;

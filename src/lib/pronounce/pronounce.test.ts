@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import kuromoji from 'kuromoji';
 import { annotateCantoneseLine, jyutpingToEasy } from './cantonese';
-import { annotateJapaneseLine, kanaToRomaji, makeToken, romanLine, splitOkurigana, type MorphToken } from './japanese';
+import { annotateJapaneseLine, kanaToRomaji, kanaToSyllables, makeToken, romanLine, splitOkurigana, type MorphToken } from './japanese';
 import { detectLanguage } from './model';
 
 describe('detectLanguage', () => {
@@ -39,6 +39,15 @@ describe('Japanese helpers (uwu rules)', () => {
     ['シンブン', 'shinbun'], ['ありがとう', 'arigatou'],
   ])('kanaToRomaji %s → %s', (kana, romaji) => expect(kanaToRomaji(kana)).toBe(romaji));
 
+  it('splits romaji into syllables', () => {
+    expect(kanaToSyllables('きみ')).toEqual(['ki', 'mi']);
+    expect(kanaToSyllables('みた')).toEqual(['mi', 'ta']);
+    expect(kanaToSyllables('ずっと')).toEqual(['zu', 'tto']);
+    expect(kanaToSyllables('ラーメン')).toEqual(['raa', 'me', 'n']);
+    expect(kanaToSyllables('きょう')).toEqual(['kyo', 'u']);
+    expect(makeToken('見た', 'ミタ').syllables).toEqual(['mi', 'ta']);
+  });
+
   it('splits okurigana so ruby sits on the kanji', () => {
     expect(splitOkurigana('会い', 'あい')).toEqual(['', '会', 'あ', 'い']);
     expect(splitOkurigana('お茶', 'おちゃ')).toEqual(['お', '茶', 'ちゃ', '']);
@@ -46,8 +55,8 @@ describe('Japanese helpers (uwu rules)', () => {
   });
 
   it('reads particles は/へ/を as wa/e/o', () => {
-    expect(makeToken('は', 'ハ', true)).toEqual({ text: 'は', roman: 'wa' });
-    expect(makeToken('は', 'ハ', false)).toEqual({ text: 'は', roman: 'ha' });
+    expect(makeToken('は', 'ハ', true)).toEqual({ text: 'は', roman: 'wa', syllables: ['wa'] });
+    expect(makeToken('は', 'ハ', false)).toEqual({ text: 'は', roman: 'ha', syllables: ['ha'] });
     expect(makeToken('Love', undefined)).toEqual({ text: 'Love' });
   });
 });

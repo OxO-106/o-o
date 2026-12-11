@@ -41,7 +41,8 @@ const MONO_ROMAJI = (
 const MONO: Record<string, string> = Object.fromEntries([...MONO_KANA].map((k, i) => [k, MONO_ROMAJI[i]]));
 
 /** Katakana or hiragana → Hepburn romaji (spelled per kana, so ou stays ou). */
-export function kanaToRomaji(kana: string): string {
+/** Romaji for a kana reading, one entry per syllable: きみ → [ki, mi], ずっと → [zu, tto], ラーメン → [raa, me, n]. */
+export function kanaToSyllables(kana: string): string[] {
   const s = [...hiraToKata(kana)];
   const out: string[] = [];
   let i = 0;
@@ -63,7 +64,7 @@ export function kanaToRomaji(kana: string): string {
       i += 1;
     } else if (one === 'ー') {
       const prev = out[out.length - 1];
-      if (prev) out.push(prev[prev.length - 1]); // repeat previous vowel
+      if (prev) out[out.length - 1] = prev + prev[prev.length - 1]; // long vowel joins its syllable
       i += 1;
       continue;
     } else {
@@ -74,6 +75,11 @@ export function kanaToRomaji(kana: string): string {
     geminate = false;
     out.push(syl);
   }
+  return out;
+}
+
+export function kanaToRomaji(kana: string): string {
+  const out = kanaToSyllables(kana);
   // ン before a vowel or y is written n' to keep syllables readable (e.g. kon'ya)
   let res = '';
   out.forEach((syl, j) => {
@@ -120,10 +126,12 @@ export function splitOkurigana(surface: string, reading: string): [string, strin
 export function makeToken(surface: string, kana: string | undefined, isParticle = false): Token {
   if (!kana || !KANA.test(surface + kana)) return { text: surface };
   const kataSurface = hiraToKata(surface);
-  const roman = isParticle && PARTICLES[kataSurface] ? PARTICLES[kataSurface] : kanaToRomaji(kana);
-  if (!hasKanji(surface)) return { text: surface, roman };
+  const particle = isParticle && PARTICLES[kataSurface];
+  const roman = particle || kanaToRomaji(kana);
+  const syllables = particle ? [particle] : kanaToSyllables(kana);
+  if (!hasKanji(surface)) return { text: surface, roman, syllables };
   const [prefix, core, coreReading, suffix] = splitOkurigana(surface, kataToHira(kana));
-  return { text: core, ruby: coreReading, roman, prefix, suffix };
+  return { text: core, ruby: coreReading, roman, syllables, prefix, suffix };
 }
 
 /** The bits of a kuromoji token this module needs. */

@@ -212,3 +212,6 @@
 [data-look="classic"] .synced-line.active .pp-ch i { color: var(--accent); }
 [data-look="classic"] .synced-line.active .pp-wd u { color: rgba(255, 255, 255, .7); }
 [data-look="classic"] .pp-ch b { font-weight: 700; }
+/* Japanese romaji: syllables a little apart (ki mi), words further apart */
+.pp-ln.ja { column-gap: 12px; }
+.pp-wd u { display: flex; gap: 3px; }

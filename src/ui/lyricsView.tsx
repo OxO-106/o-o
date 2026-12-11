@@ -361,7 +361,7 @@ function ColumnLine({ tokens, roman }: { tokens: Token[]; roman: boolean }) {
       /\s/.test(ch) ? <span key={`${key}-${j}`} className="pp-sp" /> : <span key={`${key}-${j}`} className="pp-ch"><i /><b>{ch}</b></span>,
     );
   return (
-    <div className="lyric-line pp-ln">
+    <div className={`lyric-line pp-ln ${roman ? 'ja' : ''}`}>
       {tokens.map((t, i) => {
         const hasWord = t.ruby || t.roman;
         if (!hasWord) {
@@ -377,7 +377,7 @@ function ColumnLine({ tokens, roman }: { tokens: Token[]; roman: boolean }) {
               {t.ruby ? <span className="pp-ch"><i>{t.ruby}</i><b>{t.text}</b></span> : plain(t.text, `${i}t`)}
               {plain(t.suffix ?? '', `${i}s`)}
             </span>
-            {roman && <u>{t.roman ?? ' '}</u>}
+            {roman && <u>{(t.syllables ?? (t.roman ? [t.roman] : [' '])).map((s, k) => <span key={k}>{s}</span>)}</u>}
           </span>
         );
       })}
