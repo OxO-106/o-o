@@ -120,9 +120,15 @@ const ZH = {
   loadingDict: ' · 正在下载词典…',
 };
 
-export function LyricsPanel({ lyrics, track }: { lyrics: Lyrics | null | undefined; track: Track }) {
+/**
+ * `searchRequest`: bump it to open the online lyrics search from outside (the Paper header has the button).
+ */
+export function LyricsPanel({ lyrics, track, searchRequest = 0 }: { lyrics: Lyrics | null | undefined; track: Track; searchRequest?: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const [searching, setSearching] = useState(false);
+  useEffect(() => {
+    if (searchRequest) setSearching(true);
+  }, [searchRequest]);
   useEffect(() => {
     ref.current?.scrollTo({ top: 0 });
   }, [lyrics?.id, lyrics?.text]);
@@ -149,7 +155,36 @@ export function LyricsPanel({ lyrics, track }: { lyrics: Lyrics | null | undefin
       </div>
     );
   }
-  // Lyrics are in Simplified Chinese and use column readings in both looks; only the buttons follow the look.
+  const lines = lyrics.synced?.length ? (
+    <SyncedLyrics lines={lyrics.synced} container={ref} tokens={pron.tokens} lang={pron.lang} columns />
+  ) : (
+    <div className="lyrics-plain">
+      {lineTexts.map((line, i) => (
+        <LyricLine key={i} text={line} tokens={pron.tokens?.[i]} lang={pron.lang} columns />
+      ))}
+    </div>
+  );
+  if (paper) {
+    // Paper: the lines scroll on the receipt; source and the reading switch stay put underneath.
+    return (
+      <>
+        <div className="now-lyrics" ref={ref}>{lines}</div>
+        <div className="pp-ly-foot">
+          <span>
+            {lyrics.source ? ZH.source[lyrics.source] : ''}{lyrics.synced?.length ? ZH.synced : ''}
+            {pron.loading && (pron.lang === 'ja' ? ZH.loadingDict : ZH.loading)}
+            {pron.error && ` · ${pron.error}`}
+          </span>
+          {pron.lang !== 'other' && (
+            <button className={`pp-chip ${pron.on ? 'on' : ''}`} aria-pressed={pron.on} onClick={pron.toggle}>
+              {pron.lang === 'yue' ? '粤语读音' : '假名 · 罗马字'}
+            </button>
+          )}
+        </div>
+      </>
+    );
+  }
+  // Classic: Simplified Chinese labels and column readings too.
   return (
     <div className="now-lyrics" ref={ref}>
       {lyrics.synced?.length ? (
