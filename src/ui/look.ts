@@ -1,5 +1,5 @@
-// Which look the app wears: "paper" (京华老宋体, ivory paper and receipts) or "classic" (the original dark UI).
-// Stored on this phone only; switching is instant and can be done any time in Settings.
+// Which look the app wears: "paper" (京华老宋体 on light paper, receipts for the player) or "classic"
+// (the original dark UI), and which palette Paper uses. Stored on this phone only; switching is instant.
 import { useSyncExternalStore } from 'react';
 
 export type Look = 'paper' | 'classic';
@@ -41,28 +41,69 @@ export function useLook(): Look {
   );
 }
 
-const THEME_COLOR: Record<Look, string> = { paper: '#FFFEF8', classic: '#0b0b0d' };
+export type Palette = 'graphite' | 'slate' | 'sage';
+export const PALETTES: { id: Palette; name: string; blurb: string; page: string; ink: string; accent: string }[] = [
+  { id: 'graphite', name: 'Graphite', blurb: 'Pure greys, no colour at all.', page: '#FAFAFA', ink: '#3A3A3A', accent: '#3A3A3A' },
+  { id: 'slate', name: 'Slate', blurb: "Cool greys with a soft grey-blue accent for what's playing, liked and active.", page: '#F8F9FA', ink: '#383E44', accent: '#4A6680' },
+  { id: 'sage', name: 'Sage', blurb: "Greys with a soft grey-green accent for what's playing, liked and active.", page: '#F8F9F8', ink: '#363C39', accent: '#55705F' },
+];
 
-/**
- * Text in the current look's language: Paper is Simplified Chinese, Classic stays English.
- * Switching looks re-renders the whole app (Frame reads useLook), so plain calls are enough.
- */
-export function tr(en: string, zh: string): string {
-  return current === 'paper' ? zh : en;
+const PALETTE_KEY = 'o-o:palette';
+let palette: Palette = readPalette();
+
+function readPalette(): Palette {
+  try {
+    const v = localStorage.getItem(PALETTE_KEY);
+    return v === 'graphite' || v === 'slate' ? v : 'sage';
+  } catch {
+    return 'sage';
+  }
 }
 
-const UNKNOWN_ZH: Record<string, string> = { 'Unknown Artist': '未知歌手', 'Unknown Album': '未知专辑' };
-/** Album/artist names as shown: the placeholders for missing tags are translated in Paper. */
+export function setPalette(p: Palette) {
+  palette = p;
+  try {
+    localStorage.setItem(PALETTE_KEY, p);
+  } catch {
+    /* private mode: still switch for this session */
+  }
+  applyLook();
+  listeners.forEach((l) => l());
+}
+
+export function usePalette(): Palette {
+  return useSyncExternalStore(
+    (cb) => {
+      listeners.add(cb);
+      return () => listeners.delete(cb);
+    },
+    () => palette,
+  );
+}
+
+const CLASSIC_THEME = '#0b0b0d';
+
+/**
+ * Interface text. Both looks are in English now; the Chinese strings are kept beside each English one
+ * so a Chinese interface can come back without hunting for them.
+ */
+export function tr(en: string, _zh: string): string {
+  return en;
+}
+
+/** Album/artist names as shown (the placeholders for missing tags read the same in both looks). */
 export function disp(name: string): string {
-  return current === 'paper' ? UNKNOWN_ZH[name] ?? name : name;
+  return name;
 }
 
 /** Put the look on <html> so CSS can follow it, and load the font it needs. */
 export function applyLook() {
   const root = document.documentElement;
   root.dataset.look = current;
-  root.lang = current === 'paper' ? 'zh-Hans' : 'en';
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLOR[current]);
+  root.dataset.palette = palette;
+  root.lang = 'en';
+  const theme = current === 'paper' ? PALETTES.find((p) => p.id === palette)!.page : CLASSIC_THEME;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme);
   if (current === 'paper') loadPaperFont();
 }
 

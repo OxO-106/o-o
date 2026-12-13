@@ -13,6 +13,8 @@ export interface QueueState {
   index: number; // -1 when empty
   shuffle: boolean;
   repeat: Repeat;
+  /** The playlist this queue was started from, if any (offers "Remove from playlist" while playing). */
+  from?: string;
 }
 
 export const emptyQueue: QueueState = { items: [], original: [], index: -1, shuffle: false, repeat: 'off' };
@@ -43,16 +45,17 @@ export function playList(
   s: QueueState,
   trackIds: string[],
   start: number,
-  opts: { shuffle?: boolean; rng?: Rng } = {},
+  opts: { shuffle?: boolean; rng?: Rng; from?: string } = {},
 ): QueueState {
   const entries = trackIds.map(makeEntry);
-  if (entries.length === 0) return { ...s, items: [], original: [], index: -1 };
+  const from = opts.from;
+  if (entries.length === 0) return { ...s, items: [], original: [], index: -1, from: undefined };
   const shuffle = opts.shuffle ?? s.shuffle;
   const startAt = Math.min(Math.max(start, 0), entries.length - 1);
-  if (!shuffle) return { ...s, items: entries, original: entries, index: startAt, shuffle: false };
+  if (!shuffle) return { ...s, items: entries, original: entries, index: startAt, shuffle: false, from };
   const first = entries[startAt];
   const rest = shuffled(entries.filter((e) => e !== first), opts.rng ?? Math.random);
-  return { ...s, items: [first, ...rest], original: entries, index: 0, shuffle: true };
+  return { ...s, items: [first, ...rest], original: entries, index: 0, shuffle: true, from };
 }
 
 export interface Step {

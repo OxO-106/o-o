@@ -32,12 +32,16 @@ export interface SheetAction {
   label: string;
   icon?: ReactNode;
   danger?: boolean;
+  /** Short text on the right, e.g. where audio plays now. */
+  detail?: string;
   onClick: () => void;
 }
 
 export interface SheetSpec {
   title: string;
   subtitle?: string;
+  /** A second, quieter line under the subtitle. */
+  note?: string;
   coverId?: string;
   actions: SheetAction[];
 }

@@ -14,7 +14,7 @@ import {
 } from './screens';
 import { ShellProvider, useShell, type Route, type Tab } from './shell';
 import { tr, useLook } from './look';
-import { PaperHome, PaperLibrary, PaperMini, PaperNowPlaying, PaperSearch, PaperTabBar } from './paper';
+import { PaperAlbum, PaperHome, PaperLibrary, PaperMini, PaperNowPlaying, PaperSearch, PaperTabBar } from './paper';
 import * as Icon from './icons';
 
 function Screen({ route, paper }: { route: Route; paper: boolean }) {
@@ -22,6 +22,7 @@ function Screen({ route, paper }: { route: Route; paper: boolean }) {
     if (route.name === 'home') return <PaperHome />;
     if (route.name === 'search') return <PaperSearch />;
     if (route.name === 'library') return <PaperLibrary />;
+    if (route.name === 'album') return <PaperAlbum albumKey={route.key} />;
   }
   switch (route.name) {
     case 'home': return <HomeScreen />;

@@ -25,6 +25,11 @@ const STORAGE_KEY = 'o-o:player';
 
 type Listener = () => void;
 
+type AirPlayAudio = HTMLAudioElement & {
+  webkitShowPlaybackTargetPicker?: () => void;
+  webkitCurrentPlaybackTargetIsWireless?: boolean;
+};
+
 class Player {
   private audio: HTMLAudioElement;
   private state: PlayerState = { queue: Q.emptyQueue, playing: false, track: null };
@@ -44,6 +49,7 @@ class Player {
     this.audio = document.createElement('audio');
     this.audio.preload = 'auto';
     this.audio.setAttribute('playsinline', '');
+    this.audio.setAttribute('x-webkit-airplay', 'allow');
     document.body.appendChild(this.audio);
 
     this.audio.addEventListener('play', () => this.set({ playing: true }));
@@ -221,11 +227,25 @@ class Player {
   }
 
   // ---------- public controls ----------
-  playTracks(trackIds: string[], start = 0, opts: { shuffle?: boolean } = {}) {
+  playTracks(trackIds: string[], start = 0, opts: { shuffle?: boolean; from?: string } = {}) {
     if (!trackIds.length) return;
     this.set({ queue: Q.playList(this.state.queue, trackIds, start, opts) });
     this.dropPreload();
     void this.load(true);
+  }
+
+  /** Safari can show the AirPlay picker for the audio element; other browsers can't choose an output. */
+  canPickOutput(): boolean {
+    return typeof (this.audio as AirPlayAudio).webkitShowPlaybackTargetPicker === 'function';
+  }
+
+  pickOutput() {
+    (this.audio as AirPlayAudio).webkitShowPlaybackTargetPicker?.();
+  }
+
+  /** True while the audio plays on an AirPlay device rather than this phone. */
+  isWireless(): boolean {
+    return !!(this.audio as AirPlayAudio).webkitCurrentPlaybackTargetIsWireless;
   }
 
   toggle() {

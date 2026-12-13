@@ -39,12 +39,12 @@ export function Header({ title, right, large }: { title: string; right?: ReactNo
 }
 
 // ---------- play / shuffle buttons ----------
-export function PlayBar({ ids }: { ids: string[] }) {
+export function PlayBar({ ids, from }: { ids: string[]; from?: string }) {
   if (!ids.length) return null;
   return (
     <div className="play-bar">
-      <button className="pill" onClick={() => player.playTracks(ids, 0, { shuffle: false })}><Icon.Play size={18} /> {tr('Play', '播放')}</button>
-      <button className="pill" onClick={() => player.playTracks(ids, Math.floor(Math.random() * ids.length), { shuffle: true })}><Icon.Shuffle size={18} /> {tr('Shuffle', '随机播放')}</button>
+      <button className="pill" onClick={() => player.playTracks(ids, 0, { shuffle: false, from })}><Icon.Play size={18} /> {tr('Play', '播放')}</button>
+      <button className="pill" onClick={() => player.playTracks(ids, Math.floor(Math.random() * ids.length), { shuffle: true, from })}><Icon.Shuffle size={18} /> {tr('Shuffle', '随机播放')}</button>
     </div>
   );
 }
@@ -77,11 +77,13 @@ function Bars() {
 }
 
 /** A list of tracks where tapping one plays the whole list from there. */
-export function TrackList({ tracks, showCover = true, numbered, extraActions }: {
+export function TrackList({ tracks, showCover = true, numbered, extraActions, from }: {
   tracks: Track[];
   showCover?: boolean;
   numbered?: boolean;
   extraActions?: (t: Track, i: number) => SheetAction[];
+  /** Playlist id, when this list is a playlist. */
+  from?: string;
 }) {
   const ids = tracks.map((t) => t.id);
   return (
@@ -92,7 +94,7 @@ export function TrackList({ tracks, showCover = true, numbered, extraActions }: 
           track={t}
           index={numbered ? t.trackNo || i + 1 : undefined}
           showCover={showCover}
-          onPlay={() => player.playTracks(ids, i, { shuffle: false })}
+          onPlay={() => player.playTracks(ids, i, { shuffle: false, from })}
           extraActions={extraActions?.(t, i)}
         />
       ))}
@@ -169,6 +171,7 @@ export function ActionSheet() {
           <div className="row-text">
             <div className="row-title">{sheet.title}</div>
             {sheet.subtitle && <div className="row-sub">{sheet.subtitle}</div>}
+            {sheet.note && <div className="row-sub">{sheet.note}</div>}
           </div>
         </div>
         <div className="sheet-actions">
@@ -176,6 +179,7 @@ export function ActionSheet() {
             <button key={a.label} className={`sheet-action ${a.danger ? 'danger' : ''}`} onClick={() => { closeSheet(); a.onClick(); }}>
               <span className="sheet-icon">{a.icon}</span>
               {a.label}
+              {a.detail && <span className="sheet-detail">{a.detail}</span>}
             </button>
           ))}
         </div>

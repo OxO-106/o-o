@@ -93,3 +93,15 @@ describe('queue', () => {
     expect(s.repeat).toBe('off');
   });
 });
+
+describe('playing from a playlist', () => {
+  it('remembers the playlist through queue edits and forgets it for the next list', () => {
+    let s = Q.playList(Q.emptyQueue, ['a', 'b', 'c'], 0, { from: 'p1' });
+    expect(s.from).toBe('p1');
+    s = Q.addToQueue(s, ['d']);
+    s = Q.next(s, false).state;
+    expect(s.from).toBe('p1');
+    s = Q.playList(s, ['x', 'y'], 0);
+    expect(s.from).toBeUndefined();
+  });
+});

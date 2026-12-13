@@ -43,7 +43,7 @@ A personal, offline-first music player for one user's iPhone. No backend, no pay
 - Settings → Lyrics scans songs imported before lyrics support.
 
 ## Pronunciation helper (ported from the uwu project)
-- Japanese lyrics (detected from the kana in the whole lyrics, like uwu) show readings above the lines; one switch hides them everywhere.
+- Japanese lyrics (detected from the kana in the whole lyrics, like uwu) show readings above the lines; the kana and the romaji can each be hidden, everywhere.
 - Chinese lyrics show no readings by default, since many are Mandarin. Cantonese readings are turned on per song from the lyrics view, and that choice is kept in the backup.
 - Cantonese: uwu's toneless pinyin-style Jyutping spelling, using the to-jyutping library (ships with the app, works offline).
 - Japanese: furigana over kanji plus a romaji line, using uwu's okurigana, romaji and sung-reading rules on top of kuromoji. Its ~12 MB dictionary downloads the first time Japanese lyrics are shown and is then cached for offline use. The build copies it from node_modules into the site; it isn't committed.
@@ -57,8 +57,10 @@ A personal, offline-first music player for one user's iPhone. No backend, no pay
 
 ## UI
 Two looks, switchable any time in Settings (remembered on the phone):
-- **Paper** (default, v3): Simplified Chinese, 京华老宋体, palette 象牙白 + 霜地, one shared system on every page — six text sizes (32/22/17/15/13/11), 24px margins, 48px rows, one header, one row style (number · title · dotted leader · details), three button kinds (solid ink, outline, icon). Home, Search and Library share the header, mini player and underline tab bar; the receipt is kept for Now Playing and Lyrics. Lyric readings are in columns (reading / word / romaji by syllable). Deeper screens reuse the Classic layouts in Paper colours, with all text in Simplified Chinese.
-- **Classic**: English UI, except the lyrics view, which uses Simplified Chinese labels and the same column readings as Paper. The original dark theme with a changeable accent colour, tab bar Home / Search / Library, Home with Recently Played and recently added albums.
+- **Paper** (default, v4): English interface, 京华老宋体, and a choice of three low-saturation palettes in Settings (Paper only): Graphite (pure greys), Slate (grey-blue accent), Sage (grey-green accent, the default). The accent marks what's active: progress, the liked heart, ▸ on the playing song, links. One shared system — six text sizes (32/22/17/15/13/11), 24px margins, 48px rows, one header, one row style (number or icon · title · details, no dotted leaders), three button kinds (solid ink, outline, icon). Home: Liked Songs and Shuffle, Recently Played as a three-across cover shelf, Most Played (by play count), Recently Added albums. Search: two-line results that say where a song matched. Library: Browse with icons, then playlists with covers. Albums are a printed track list (number, title, time, ⋯ per song, total). The receipt is kept for Now Playing and Lyrics.
+- Now Playing (Paper): a square cover that opens the lyrics when tapped, the title with a like heart, artist · album · year · play count, the line being sung, the progress bar, Up Next, then the controls. Its ⋯ menu: Play on… (the AirPlay picker, Safari only), Remove from Liked Songs (when liked), Add to playlist…, Remove from [playlist] (when playing from that playlist), Go to album, Go to artist, Delete from library.
+- Lyrics (Paper): the current line is tinted with a mark in the margin, every line the same size; Japanese readings have separate Kana and Romaji switches, Cantonese a Jyutping switch. Other deeper screens reuse the Classic layouts in Paper colours.
+- **Classic**: English UI, the original dark theme with a changeable accent colour, the same column readings as Paper with one switch, tab bar Home / Discover / Search / Library.
 - The font is cut into ~250 KB pieces by unicode-range (scripts/make-font.py → public/fonts/kinghwa, committed); pages fetch only the pieces they use, and the rest are fetched once in the background and cached for offline use.
 - Simple generated Home Screen icon.
 

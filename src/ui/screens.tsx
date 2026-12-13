@@ -267,14 +267,12 @@ export function AlbumsScreen() {
   );
 }
 
-export function AlbumScreen({ albumKey }: { albumKey: string }) {
-  const { albums } = useLibrary();
+/** The ⋯ menu of an album page (both looks). */
+export function useAlbumMenu() {
   const { push, openSheet, pop, toast } = useShell();
   const pick = usePlaylistPicker();
-  const album = albums.find((a) => a.key === albumKey);
-  if (!album) return <div className="screen"><Header title="" /><p className="muted pad center">{tr('Album not found.', '找不到这张专辑。')}</p></div>;
-  const ids = album.tracks.map((t) => t.id);
-  const more = () =>
+  return (album: Album) => {
+    const ids = album.tracks.map((t) => t.id);
     openSheet({
       title: album.name,
       subtitle: album.artist,
@@ -295,6 +293,17 @@ export function AlbumScreen({ albumKey }: { albumKey: string }) {
         },
       ],
     });
+  };
+}
+
+export function AlbumScreen({ albumKey }: { albumKey: string }) {
+  const { albums } = useLibrary();
+  const { push } = useShell();
+  const albumMenu = useAlbumMenu();
+  const album = albums.find((a) => a.key === albumKey);
+  if (!album) return <div className="screen"><Header title="" /><p className="muted pad center">{tr('Album not found.', '找不到这张专辑。')}</p></div>;
+  const ids = album.tracks.map((t) => t.id);
+  const more = () => albumMenu(album);
   return (
     <div className="screen">
       <Header title="" right={<button className="icon-btn" aria-label="More" onClick={more}><Icon.More /></button>} />
@@ -452,13 +461,14 @@ export function PlaylistScreen({ id }: { id: string }) {
             <h1 className="hero-title">{p.name}</h1>
             <div className="muted small">{tr(`${tracks.length} songs`, `${tracks.length} 首`)} · {totalTime(tracks)}</div>
           </div>
-          <PlayBar ids={ids} />
+          <PlayBar ids={ids} from={p.id} />
           <button className="row add-row" onClick={() => push({ name: 'addToPlaylist', id: p.id })}>
             <span className="row-cover add-art"><Icon.Plus /></span>
             <div className="row-text"><div className="row-title">{tr('Add songs', '添加歌曲')}</div></div>
           </button>
           <TrackList
             tracks={tracks}
+            from={p.id}
             extraActions={(_, i) => [{ label: tr('Remove from this playlist', '从这个歌单移除'), icon: <Icon.Close />, onClick: () => void removeAt(i) }]}
           />
         </>

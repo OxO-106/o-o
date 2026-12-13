@@ -1,6 +1,6 @@
 // Import and Settings screens.
 import { useEffect, useRef, useState } from 'react';
-import { setLook, tr, useLook } from './look';
+import { PALETTES, setLook, setPalette, tr, useLook, usePalette } from './look';
 import { deleteTracks, exportBackup, restoreBackup, saveFile } from '../lib/actions';
 import { storageEstimate, requestPersist } from '../lib/audioStore';
 import type { ImportProgress, ImportResult, LyricsScanResult } from '../lib/importer';
@@ -115,6 +115,7 @@ export function ImportScreen() {
 
 export function SettingsScreen() {
   const { tracks, playlists } = useLibrary();
+  const look = useLook();
   const { toast } = useShell();
   const [est, setEst] = useState<{ usage: number; quota: number; persisted: boolean } | null>(null);
   const restoreRef = useRef<HTMLInputElement>(null);
@@ -152,6 +153,8 @@ export function SettingsScreen() {
     <div className="screen">
       <Header title={tr('Settings', '设置')} />
       <div className="pad">
+        <LookCard />
+
         <section className="card col">
           <strong>{tr('Storage', '存储')}</strong>
           <div>{tr(`${tracks.length} songs · ${playlists.length} playlists · ${formatBytes(musicBytes)} of music`, `${tracks.length} 首歌 · ${playlists.length} 个歌单 · 音乐共 ${formatBytes(musicBytes)}`)}</div>
@@ -183,16 +186,14 @@ export function SettingsScreen() {
           <input ref={restoreRef} type="file" accept="application/json,.json" hidden onChange={(e) => void doRestore(e.target.files?.[0])} />
         </section>
 
-        <LookCard />
-
-        <section className="card col">
-          <strong>{tr('Accent color', '强调色')} <span className="muted small">{tr('(Classic look)', '（仅 Classic 外观）')}</span></strong>
+        {look === 'classic' && <section className="card col">
+          <strong>{tr('Accent color', '强调色')}</strong>
           <div className="swatches">
             {ACCENTS.map((c) => (
               <button key={c} className="swatch" style={{ background: c }} aria-label={c} onClick={() => applyAccent(c)} />
             ))}
           </div>
-        </section>
+        </section>}
 
         <section className="card col">
           <strong>{tr('Danger zone', '危险操作')}</strong>
@@ -208,17 +209,35 @@ export function SettingsScreen() {
 }
 
 /** Screen measurements, to diagnose iOS layout bugs from a screenshot. */
-/** Switch between the Paper look and the original Classic look. */
+/** Switch between the Paper look and the original Classic look, and pick Paper's palette. */
 function LookCard() {
   const look = useLook();
+  const palette = usePalette();
+  const chosen = PALETTES.find((p) => p.id === palette)!;
   return (
     <section className="card col">
-      <strong>外观 · Look</strong>
-      <div className="segmented look-switch">
-        <button className={look === 'paper' ? 'on' : ''} onClick={() => setLook('paper')}>纸本 Paper</button>
-        <button className={look === 'classic' ? 'on' : ''} onClick={() => setLook('classic')}>Classic</button>
+      <strong>Appearance</strong>
+      <div className="segmented look-switch" role="group" aria-label="Look">
+        <button className={look === 'paper' ? 'on' : ''} aria-pressed={look === 'paper'} onClick={() => setLook('paper')}>Paper</button>
+        <button className={look === 'classic' ? 'on' : ''} aria-pressed={look === 'classic'} onClick={() => setLook('classic')}>Classic</button>
       </div>
-      <div className="muted small">{tr('Paper: 京华老宋体 on ivory paper, receipts for the player. Classic: the original dark look. Switch any time.', '纸本：京华老宋体、象牙白纸张，播放页是小票。Classic：原来的深色界面。随时可以切换。')}</div>
+      {look === 'paper' ? (
+        <>
+          <div className="pp-pals" role="group" aria-label="Palette">
+            {PALETTES.map((p) => (
+              <button key={p.id} className={`pp-pal ${p.id === palette ? 'on' : ''}`} aria-pressed={p.id === palette} onClick={() => setPalette(p.id)}>
+                <span className="pv" style={{ background: p.page }}>
+                  <span className="sh"><span className="l1" style={{ background: p.ink }} /><span className="l2"><i style={{ background: p.accent }} /></span></span>
+                </span>
+                <span className="nm"><span>{p.name}</span>{p.id === palette && <Icon.Check size={14} />}</span>
+              </button>
+            ))}
+          </div>
+          <div className="muted small">{chosen.blurb}</div>
+        </>
+      ) : (
+        <div className="muted small">The original dark look. Its accent colour is set below.</div>
+      )}
     </section>
   );
 }
