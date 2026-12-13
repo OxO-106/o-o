@@ -15,7 +15,9 @@ export type Route =
   | { name: 'addToPlaylist'; id: string }
   | { name: 'liked' }
   | { name: 'recent' }
-  | { name: 'import' }  | { name: 'settings' };
+  | { name: 'import' }
+  | { name: 'settings' }
+  | { name: 'insights' };
 
 export type Tab = 'home' | 'search' | 'library';
 

@@ -4,6 +4,7 @@ import { player } from '../player/player';
 import { ActionSheet, Toasts } from './components';
 import { LibraryProvider } from './hooks';
 import { ImportScreen, SettingsScreen } from './manage';
+import { InsightsScreen } from './insights';
 import { MiniPlayer, NowPlaying, QueueSheet } from './playerViews';
 import {
   AddToPlaylistScreen, AlbumScreen, AlbumsScreen, ArtistScreen, ArtistsScreen, HomeScreen, LibraryScreen,
@@ -34,7 +35,9 @@ function Screen({ route, paper }: { route: Route; paper: boolean }) {
     case 'addToPlaylist': return <AddToPlaylistScreen id={route.id} />;
     case 'liked': return <LikedScreen />;
     case 'recent': return <RecentScreen />;
-    case 'import': return <ImportScreen />;    case 'settings': return <SettingsScreen />;
+    case 'import': return <ImportScreen />;
+    case 'settings': return <SettingsScreen />;
+    case 'insights': return <InsightsScreen />;
   }
 }
 
@@ -62,6 +65,7 @@ function Frame() {
 
   useEffect(() => {
     player.onError = toast;
+    player.onNotice = toast;
   }, [toast]);
 
   return (

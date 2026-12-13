@@ -19,6 +19,9 @@ After the first open, the app works fully offline. When a new version is publish
 - Instant search
 - Queue: play next, add to queue, reorder
 - Shuffle and repeat
+- Gapless playback, optional crossfade and volume levelling (Settings → Playback)
+- Sleep timer; long mixes resume where you left off
+- Listening stats: time listened, top songs/artists/albums, when you listen
 - Background playback and lock-screen controls
 - Import of MP3, M4A/AAC, ALAC, FLAC, WAV and AIFF, plus .zip archives; duplicates are skipped
 - Backup and restore of playlists, likes and history as JSON

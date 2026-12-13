@@ -25,6 +25,10 @@ export interface Track {
   srcName?: string;
   /** Show Cantonese readings for this song's Chinese lyrics. Off unless turned on (not every Chinese song is Cantonese). */
   cantonese?: boolean;
+  /** Integrated loudness in LUFS, from ReplayGain tags or measured on first play (for "Even out volume"). */
+  loudness?: number;
+  /** Sample peak, linear (1 = full scale), measured together with `loudness`. */
+  peak?: number;
 }
 
 export interface Album {

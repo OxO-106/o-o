@@ -220,3 +220,9 @@
 [data-look="classic"] .synced-line.active .pp-ch i { color: var(--accent); }
 [data-look="classic"] .synced-line.active .pp-wd u { color: rgba(255, 255, 255, .7); }
 [data-look="classic"] .pp-ch b { font-weight: 700; }
+
+/* listening insights in Paper: hairlines instead of filled tiles, regular weight */
+[data-look="paper"] .ins-big { font-weight: 400; font-size: 32px; letter-spacing: .04em; }
+[data-look="paper"] .ins-tile { background: transparent; border: 1px solid var(--p-rule); border-radius: 2px; }
+[data-look="paper"] .ins-tile b { font-weight: 400; }
+[data-look="paper"] .ins-bars { border-bottom-color: var(--p-ink); }

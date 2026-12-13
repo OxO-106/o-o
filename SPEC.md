@@ -34,6 +34,19 @@ A personal, offline-first music player for one user's iPhone. No backend, no pay
   - shuffle and repeat
   - background audio; lock-screen and Control Center controls via the Media Session API
 - Playlists: create, rename, reorder, delete.
+
+## Playback
+- Two audio elements take turns: the next song waits, already loaded, in the standby one.
+- Between songs (Settings → Playback): **Gapless** (default; the next song starts the moment one ends), **Crossfade** (3, 6 or 10 s, equal-power; skipped for songs under 30 s) or **Off** (the original one-element behaviour). If iOS refuses to start the standby element, the song plays in the element that was playing instead.
+- **Even out volume** (off by default): every song is brought to about -16 LUFS (BS.1770 integrated loudness), never boosted into clipping. Uses ReplayGain track tags read at import; songs without them are measured the first time they play or are queued next (songs over 15 minutes are skipped), and the result is saved on the track.
+- Crossfade and Even out volume route sound through Web Audio (iOS has no other way to change volume). The graph is created only when one of them is turned on; Settings warns to turn them off if playback stops on the lock screen.
+- Sleep timer in Now Playing: 15–90 minutes (fades out over 6 s when Web Audio is on) or at the end of the current song.
+- Songs of 20 minutes or more (mixes, live sets) remember where you stopped and resume there.
+
+## Listening stats
+- Library → Listening stats: 7 days, this month, this year or all time.
+- Time listened (estimated from song lengths) with the change from the same span before; plays, songs, artists, first listens, days listening, day streak; top 5 songs, artists and albums; plays by hour of day and by weekday; lyrics languages (Japanese, Chinese, other, none).
+- Computed on the phone from the play history (a play counts after 30 s), so it is also restored with a backup.
 - Backup: export and import playlists, likes and play history as a JSON file (e.g. saved to iCloud Drive). Audio is re-imported from the original files.
 
 ## Lyrics
