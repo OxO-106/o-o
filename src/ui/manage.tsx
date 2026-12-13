@@ -11,7 +11,6 @@ import { Header } from './components';
 import { ACCENTS, applyAccent, useLibrary } from './hooks';
 import { useShell } from './shell';
 import * as Icon from './icons';
-import { CROSSFADE_CHOICES, setPlayback, usePlayback, type Transition } from '../player/settings';
 let importRunning = false;
 
 export function ImportScreen() {
@@ -170,8 +169,6 @@ export function SettingsScreen() {
           {est?.persisted && <div className="muted small">{tr('Storage is marked persistent.', '数据已设为持久保存。')}</div>}
         </section>
 
-        <PlaybackCard />
-
         <LyricsCard />
 
         <section className="card col">
@@ -210,55 +207,7 @@ export function SettingsScreen() {
   );
 }
 
-/** How songs hand over to each other, and loudness levelling. */
-function PlaybackCard() {
-  const p = usePlayback();
-  const measured = useLiveQuery(() => db.tracks.filter((t) => t.loudness != null).count(), [], 0);
-  const { tracks } = useLibrary();
-  const modes: [Transition, string][] = [
-    ['gapless', tr('Gapless', '无缝')],
-    ['crossfade', tr('Crossfade', '淡入淡出')],
-    ['plain', tr('Off', '关')],
-  ];
-  return (
-    <section className="card col">
-      <strong>{tr('Playback', '播放')}</strong>
-      <div className="small">{tr('Between songs', '歌曲衔接')}</div>
-      <div className="segmented flush">
-        {modes.map(([m, label]) => (
-          <button key={m} className={p.transition === m ? 'on' : ''} aria-pressed={p.transition === m} onClick={() => setPlayback({ transition: m })}>{label}</button>
-        ))}
-      </div>
-      {p.transition === 'crossfade' && (
-        <div className="segmented flush">
-          {CROSSFADE_CHOICES.map((s) => (
-            <button key={s} className={p.crossfade === s ? 'on' : ''} aria-pressed={p.crossfade === s} onClick={() => setPlayback({ crossfade: s })}>{tr(`${s} s`, `${s} 秒`)}</button>
-          ))}
-        </div>
-      )}
-      <div className="muted small">
-        {p.transition === 'gapless'
-          ? tr('The next song is loaded ahead and starts the moment this one ends — good for live albums and mixes.', '提前载入下一首，这首一结束就接上，适合现场专辑和串烧。')
-          : p.transition === 'crossfade'
-            ? tr('Songs overlap: this one fades out while the next fades in. Albums that run together are better on Gapless.', '两首歌重叠：这首渐弱，下一首渐强。连续的专辑更适合“无缝”。')
-            : tr('Each song starts after the previous one has ended.', '上一首结束后再开始下一首。')}
-      </div>
-      <label className="toggle-row">
-        <span>{tr('Even out volume', '音量均衡')}</span>
-        <input type="checkbox" checked={p.normalize} onChange={(e) => setPlayback({ normalize: e.target.checked })} />
-      </label>
-      <div className="muted small">
-        {tr(`Plays every song at about the same loudness. Uses ReplayGain tags when songs have them; otherwise each song is measured the first time it plays (${measured} of ${tracks.length} known).`, `让每首歌响度差不多。歌曲带 ReplayGain 标签就直接用，否则在第一次播放时测量（已知 ${tracks.length} 首里的 ${measured} 首）。`)}
-      </div>
-      {(p.normalize || p.transition === 'crossfade') && (
-        <div className="muted small">
-          {tr('Crossfade and volume levelling send sound through Web Audio. If music ever stops when the phone is locked, turn them off.', '淡入淡出和音量均衡要经过 Web Audio 处理。如果锁屏后音乐停了，请把它们关掉。')}
-        </div>
-      )}
-    </section>
-  );
-}
-
+/** Screen measurements, to diagnose iOS layout bugs from a screenshot. */
 /** Switch between the Paper look and the original Classic look. */
 function LookCard() {
   const look = useLook();
@@ -274,7 +223,6 @@ function LookCard() {
   );
 }
 
-/** Screen measurements, to diagnose iOS layout bugs from a screenshot. */
 function DisplayInfo() {
   const [info, setInfo] = useState('');
   useEffect(() => {

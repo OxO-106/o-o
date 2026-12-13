@@ -13,7 +13,6 @@ import { useLibrary, usePlayer, usePlayerTime } from './hooks';
 import { LyricsPanel } from './lyricsView';
 import { useShell, type Route, type Tab } from './shell';
 import { disp } from './look';
-import { useSleepLeft, useSleepMenu } from './sleep';
 
 // ---------- icons: one family, 24 grid, 1.6 stroke ----------
 const S = (d: ReactNode, s = 22, w = 1.6) => (
@@ -24,6 +23,7 @@ const I = {
   home: () => S(<path d="M4 10.5 12 4l8 6.5V20h-5v-5.5H9V20H4z" />),
   search: (s = 22) => S(<><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></>, s),
   lib: () => S(<path d="M5 4v16M10 4v16M14.5 4.5l4.5 15.2" />),
+  chart: () => S(<path d="M5 19V11M11 19V5M17 19v-6M3 19.5h18" />),
   gear: () => S(<><circle cx="12" cy="12" r="3" /><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7" /></>, 20),
   import: () => S(<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14" />, 20),
   down: () => S(<path d="m6 9 6 6 6-6" />, 24, 1.7),
@@ -249,10 +249,9 @@ export function PaperLibrary() {
     ['A', '歌单', String(playlists.length), { name: 'playlists' }],
     ['B', '喜欢的歌', String(tracks.filter((t) => t.liked).length), { name: 'liked' }],
     ['C', '最近播放', '›', { name: 'recent' }],
-    ['D', '听歌报告', '›', { name: 'insights' }],
-    ['E', '歌曲', tracks.length.toLocaleString(), { name: 'songs' }],
-    ['F', '专辑', String(albums.length), { name: 'albums' }],
-    ['G', '歌手', String(artists.length), { name: 'artists' }],
+    ['D', '歌曲', tracks.length.toLocaleString(), { name: 'songs' }],
+    ['E', '专辑', String(albums.length), { name: 'albums' }],
+    ['F', '歌手', String(artists.length), { name: 'artists' }],
   ];
   const newPlaylist = async () => {
     const name = prompt('歌单名称', '新歌单');
@@ -308,6 +307,7 @@ export function PaperMini() {
 
 const TABS: { id: Tab; label: string; icon: () => ReactNode }[] = [
   { id: 'home', label: '主页', icon: I.home },
+  { id: 'discover', label: '发现', icon: I.chart },
   { id: 'search', label: '搜索', icon: () => I.search() },
   { id: 'library', label: '音乐库', icon: I.lib },
 ];
@@ -379,8 +379,6 @@ export function PaperNowPlaying() {
   const { position, duration } = usePlayerTime();
   const { byId } = useLibrary();
   const menu = useTrackMenu();
-  const sleepMenu = useSleepMenu();
-  const sleepLeft = useSleepLeft();
   const [dy, setDy] = useState(0);
   const start = useRef<number | null>(null);
   const [showLyrics, setShowLyrics] = useState(readFlag);
@@ -482,11 +480,8 @@ export function PaperNowPlaying() {
               <button className="pp-kv" aria-pressed={!!live.liked} onClick={() => void toggleLike(live.id)}>
                 <span>喜欢</span><span className="lead" aria-hidden="true" /><span className={`v ${live.liked ? 'on' : ''}`}>{live.liked ? '已收藏' : '收藏'}</span>
               </button>
-              <button className="pp-kv" onClick={() => setQueueOpen(true)}>
+              <button className="pp-kv" style={{ paddingBottom: 0 }} onClick={() => setQueueOpen(true)}>
                 <span>下一首</span><span className="lead" aria-hidden="true" /><span className="v">{next ? `${next.title} · ${disp(next.artist)}` : '无'}</span>
-              </button>
-              <button className="pp-kv" style={{ paddingBottom: 0 }} onClick={sleepMenu}>
-                <span>定时停止</span><span className="lead" aria-hidden="true" /><span className={`v ${sleepLeft ? 'on' : ''}`}>{sleepLeft || '关'}</span>
               </button>
             </div>
             <Tear flip />

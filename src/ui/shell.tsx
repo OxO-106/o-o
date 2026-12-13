@@ -17,9 +17,16 @@ export type Route =
   | { name: 'recent' }
   | { name: 'import' }
   | { name: 'settings' }
-  | { name: 'insights' };
+  | { name: 'discover' }
+  | { name: 'chart'; date?: string }
+  | { name: 'chartSong'; song: string; artist: string; date: string }
+  | { name: 'webArtist'; artist: string; id?: number }
+  | { name: 'maker' }
+  | { name: 'makerArtist'; id: number; artist: string }
+  | { name: 'makerDraft' }
+  | { name: 'madeList'; id: string };
 
-export type Tab = 'home' | 'search' | 'library';
+export type Tab = 'home' | 'discover' | 'search' | 'library';
 
 export interface SheetAction {
   label: string;
@@ -56,12 +63,13 @@ interface Shell {
 
 const Ctx = createContext<Shell | null>(null);
 
-const roots: Record<Tab, Route> = { home: { name: 'home' }, search: { name: 'search' }, library: { name: 'library' } };
+const roots: Record<Tab, Route> = { home: { name: 'home' }, discover: { name: 'discover' }, search: { name: 'search' }, library: { name: 'library' } };
 
 export function ShellProvider({ children }: { children: ReactNode }) {
   const [tab, setTabState] = useState<Tab>('home');
   const [stacks, setStacks] = useState<Record<Tab, Route[]>>({
     home: [roots.home],
+    discover: [roots.discover],
     search: [roots.search],
     library: [roots.library],
   });

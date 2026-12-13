@@ -10,7 +10,6 @@ import { useLibrary, usePlayer, usePlayerTime } from './hooks';
 import { LyricsPanel } from './lyricsView';
 import { useShell } from './shell';
 import * as Icon from './icons';
-import { useSleepLeft, useSleepMenu } from './sleep';
 
 export function MiniPlayer() {
   const { track, playing } = usePlayer();
@@ -68,8 +67,6 @@ export function NowPlaying() {
   const { track, playing, queue } = usePlayer();
   const { byId } = useLibrary();
   const menu = useTrackMenu();
-  const sleepMenu = useSleepMenu();
-  const sleepLeft = useSleepLeft();
   const [dy, setDy] = useState(0);
   const start = useRef<number | null>(null);
 
@@ -146,9 +143,6 @@ export function NowPlaying() {
               onClick={() => toggleLyrics()}
             >
               <Icon.Lyrics />
-            </button>
-            <button className={`icon-btn sleep-btn ${sleepLeft ? 'on' : ''}`} aria-label={sleepLeft ? `Sleep timer: ${sleepLeft}` : 'Sleep timer'} onClick={sleepMenu}>
-              <Icon.Moon size={22} />{sleepLeft && <span className="sleep-left">{sleepLeft}</span>}
             </button>
             <button className="icon-btn" aria-label="Queue" onClick={() => setQueueOpen(true)}><Icon.Queue /></button>
           </div>

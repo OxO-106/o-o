@@ -265,30 +265,3 @@ audio { display: none; }
 .lyric-roman { font-size: 14px; font-weight: 500; color: rgba(255,255,255,.55); margin: -4px 0 6px; }
 .synced-line .lyric-roman { color: inherit; opacity: .8; }
 .look-switch { padding: 0; }
-
-/* sleep timer button: grows to show the time left */
-.icon-btn.sleep-btn { width: auto; min-width: 40px; padding: 0 8px; display: inline-flex; gap: 4px; }
-.sleep-left { font-size: 13px; font-variant-numeric: tabular-nums; }
-.segmented.flush { padding: 0; }
-.toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; }
-.toggle-row input { width: 22px; height: 22px; accent-color: var(--accent); }
-
-/* ---------- listening insights ---------- */
-.insights .row-title, .insights .row-sub { display: block; }
-.ins-hero { padding-top: 8px; }
-.ins-big { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 2px 0 4px; }
-.ins-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.ins-tile { display: flex; flex-direction: column; gap: 2px; background: var(--bg-2); border-radius: 12px; padding: 10px 12px; }
-.ins-tile b { font-size: 22px; font-variant-numeric: tabular-nums; }
-.ins-rank { text-align: left; }
-.ins-count { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; flex-shrink: 0; padding-right: 8px; }
-.ins-track { display: block; height: 4px; margin-top: 6px; border-radius: 2px; background: var(--bg-3); overflow: hidden; }
-.ins-track > span { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
-.ins-caption { min-height: 20px; margin-bottom: 8px; }
-.ins-bars { display: grid; gap: 2px; height: 120px; align-items: end; border-bottom: 1px solid var(--line, var(--bg-3)); }
-.ins-col { height: 100%; display: flex; align-items: flex-end; padding: 0; }
-.ins-col > span { display: block; width: 100%; background: var(--accent); border-radius: 4px 4px 0 0; transition: opacity .15s; }
-.ins-bars:has(.sel) .ins-col:not(.sel) > span { opacity: .4; }
-.ins-axis { display: grid; gap: 2px; margin-top: 4px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.ins-axis span { text-align: center; white-space: nowrap; }
-.ins-shares { display: flex; flex-direction: column; gap: 12px; }

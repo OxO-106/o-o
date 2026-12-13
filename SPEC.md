@@ -34,25 +34,12 @@ A personal, offline-first music player for one user's iPhone. No backend, no pay
   - shuffle and repeat
   - background audio; lock-screen and Control Center controls via the Media Session API
 - Playlists: create, rename, reorder, delete.
-
-## Playback
-- Two audio elements take turns: the next song waits, already loaded, in the standby one.
-- Between songs (Settings → Playback): **Gapless** (default; the next song starts the moment one ends), **Crossfade** (3, 6 or 10 s, equal-power; skipped for songs under 30 s) or **Off** (the original one-element behaviour). If iOS refuses to start the standby element, the song plays in the element that was playing instead.
-- **Even out volume** (off by default): every song is brought to about -16 LUFS (BS.1770 integrated loudness), never boosted into clipping. Uses ReplayGain track tags read at import; songs without them are measured the first time they play or are queued next (songs over 15 minutes are skipped), and the result is saved on the track.
-- Crossfade and Even out volume route sound through Web Audio (iOS has no other way to change volume). The graph is created only when one of them is turned on; Settings warns to turn them off if playback stops on the lock screen.
-- Sleep timer in Now Playing: 15–90 minutes (fades out over 6 s when Web Audio is on) or at the end of the current song.
-- Songs of 20 minutes or more (mixes, live sets) remember where you stopped and resume there.
-
-## Listening stats
-- Library → Listening stats: 7 days, this month, this year or all time.
-- Time listened (estimated from song lengths) with the change from the same span before; plays, songs, artists, first listens, days listening, day streak; top 5 songs, artists and albums; plays by hour of day and by weekday; lyrics languages (Japanese, Chinese, other, none).
-- Computed on the phone from the play history (a play counts after 30 s), so it is also restored with a backup.
 - Backup: export and import playlists, likes and play history as a JSON file (e.g. saved to iCloud Drive). Audio is re-imported from the original files.
 
 ## Lyrics
 - Read from the song file's tags at import (plain or time-synced), or from a matching .lrc file imported with the song or later (same file name, original file name, [ti]/[ar] tags, or "Artist - Title").
 - Now Playing has a lyrics view: synced lyrics highlight and follow the song (tap a line to jump there); plain lyrics scroll.
-- Missing or poor lyrics can be searched online on demand (LRCLIB, lrclib.net). This is the app's only network feature; the chosen lyrics are saved to the song and work offline.
+- Missing or poor lyrics can be searched online on demand (LRCLIB, lrclib.net). The chosen lyrics are saved to the song and work offline.
 - Settings → Lyrics scans songs imported before lyrics support.
 
 ## Pronunciation helper (ported from the uwu project)
@@ -60,6 +47,13 @@ A personal, offline-first music player for one user's iPhone. No backend, no pay
 - Chinese lyrics show no readings by default, since many are Mandarin. Cantonese readings are turned on per song from the lyrics view, and that choice is kept in the backup.
 - Cantonese: uwu's toneless pinyin-style Jyutping spelling, using the to-jyutping library (ships with the app, works offline).
 - Japanese: furigana over kanji plus a romaji line, using uwu's okurigana, romaji and sung-reading rules on top of kuromoji. Its ~12 MB dictionary downloads the first time Japanese lyrics are shown and is then cached for offline use. The build copies it from node_modules into the site; it isn't committed.
+
+## Discover (online)
+- A fourth tab, Discover / 发现. It needs a connection; the rest of the app stays offline. Nothing here plays audio: it is song facts only.
+- Billboard Hot 100 from the open weekly archive github.com/mhollingshead/billboard-hot-100 (via jsDelivr). Shows rank, movement (▲/▼, NEW, RE), peak and weeks on chart; filters (Top 10, Climbing, Falling, New & back); week highlights (No. 1, biggest jump/drop, top debut, longest run); previous and next weeks. The latest chart is kept in localStorage for offline viewing.
+- Song page: this week / last week / peak / weeks, a rank line over the last 16 weeks, album, length, release date, label and genre (Deezer), and a Wikipedia summary. Each credited artist links to an artist page: picture, fans and albums (Deezer), Wikipedia bio, their songs on this week's chart, and most popular songs.
+- Playlist Maker: type a genre (English or Chinese, with aliases like k-pop, rnb, 说唱) or tap one of Deezer's genres to get its most popular singers; a genre Deezer doesn't list (shoegaze, city pop…) is answered with the singers who appear most in the top matching Deezer playlists. Any singer can also be typed in. A singer's songs come most popular first, one version each, five at a time; once all five shown are added, five more appear. The list being built and saved lists are stored in localStorage; a saved list can be copied as text or turned into a real playlist from the songs already in the library.
+- Deezer is called over JSONP (its API has no CORS); Wikipedia's REST summary allows fetch. Only names the user types or taps are sent.
 
 ## UI
 Two looks, switchable any time in Settings (remembered on the phone):

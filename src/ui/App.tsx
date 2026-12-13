@@ -4,7 +4,9 @@ import { player } from '../player/player';
 import { ActionSheet, Toasts } from './components';
 import { LibraryProvider } from './hooks';
 import { ImportScreen, SettingsScreen } from './manage';
-import { InsightsScreen } from './insights';
+import {
+  ChartScreen, ChartSongScreen, DiscoverScreen, MadeListScreen, MakerArtistScreen, MakerDraftScreen, MakerScreen, WebArtistScreen,
+} from './discover';
 import { MiniPlayer, NowPlaying, QueueSheet } from './playerViews';
 import {
   AddToPlaylistScreen, AlbumScreen, AlbumsScreen, ArtistScreen, ArtistsScreen, HomeScreen, LibraryScreen,
@@ -37,12 +39,20 @@ function Screen({ route, paper }: { route: Route; paper: boolean }) {
     case 'recent': return <RecentScreen />;
     case 'import': return <ImportScreen />;
     case 'settings': return <SettingsScreen />;
-    case 'insights': return <InsightsScreen />;
+    case 'discover': return <DiscoverScreen />;
+    case 'chart': return <ChartScreen date={route.date} />;
+    case 'chartSong': return <ChartSongScreen song={route.song} artist={route.artist} date={route.date} />;
+    case 'webArtist': return <WebArtistScreen artist={route.artist} id={route.id} />;
+    case 'maker': return <MakerScreen />;
+    case 'makerArtist': return <MakerArtistScreen id={route.id} artist={route.artist} />;
+    case 'makerDraft': return <MakerDraftScreen />;
+    case 'madeList': return <MadeListScreen id={route.id} />;
   }
 }
 
 const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
   { id: 'home', label: 'Home', icon: <Icon.Home /> },
+  { id: 'discover', label: 'Discover', icon: <Icon.Chart /> },
   { id: 'search', label: 'Search', icon: <Icon.Search /> },
   { id: 'library', label: 'Library', icon: <Icon.Library /> },
 ];
@@ -65,7 +75,6 @@ function Frame() {
 
   useEffect(() => {
     player.onError = toast;
-    player.onNotice = toast;
   }, [toast]);
 
   return (

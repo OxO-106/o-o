@@ -1,0 +1,119 @@
+// Song lists made with the Playlist Maker: song facts only (title, artist, album, cover), no audio.
+// The list being built and the saved lists live in localStorage on this phone.
+import { useSyncExternalStore } from 'react';
+import { normalize } from './text';
+
+export interface MadeSong {
+  id: number; // Deezer track id
+  title: string;
+  artist: string;
+  album: string;
+  cover?: string;
+  duration: number;
+}
+
+export interface MadeList {
+  id: string;
+  name: string;
+  genre?: string;
+  songs: MadeSong[];
+  createdAt: number;
+}
+
+interface State {
+  draft: MadeSong[];
+  draftGenre: string;
+  saved: MadeList[];
+}
+
+const KEY = 'o-o:madeLists';
+const listeners = new Set<() => void>();
+let state: State = load();
+
+function load(): State {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY) ?? '') as Partial<State>;
+    return { draft: s.draft ?? [], draftGenre: s.draftGenre ?? '', saved: s.saved ?? [] };
+  } catch {
+    return { draft: [], draftGenre: '', saved: [] };
+  }
+}
+
+function set(next: Partial<State>) {
+  state = { ...state, ...next };
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+  } catch {
+    /* private mode: keep for this session */
+  }
+  listeners.forEach((l) => l());
+}
+
+export function useMade(): State {
+  return useSyncExternalStore(
+    (cb) => {
+      listeners.add(cb);
+      return () => listeners.delete(cb);
+    },
+    () => state,
+  );
+}
+
+export function getMade(): State {
+  return state;
+}
+
+export function setDraftGenre(genre: string) {
+  set({ draftGenre: genre });
+}
+
+export function toggleDraft(song: MadeSong) {
+  const has = state.draft.some((s) => s.id === song.id);
+  set({ draft: has ? state.draft.filter((s) => s.id !== song.id) : [...state.draft, song] });
+}
+
+export function removeFromDraft(id: number) {
+  set({ draft: state.draft.filter((s) => s.id !== id) });
+}
+
+export function moveInDraft(from: number, to: number) {
+  const d = state.draft.slice();
+  const [x] = d.splice(from, 1);
+  d.splice(to, 0, x);
+  set({ draft: d });
+}
+
+export function clearDraft() {
+  set({ draft: [] });
+}
+
+/** Save the draft as a list and start a fresh draft. */
+export function saveDraft(name: string): string {
+  const id = `m${Date.now().toString(36)}`;
+  set({ saved: [{ id, name, genre: state.draftGenre || undefined, songs: state.draft, createdAt: Date.now() }, ...state.saved], draft: [] });
+  return id;
+}
+
+export function deleteList(id: string) {
+  set({ saved: state.saved.filter((l) => l.id !== id) });
+}
+
+export function renameList(id: string, name: string) {
+  set({ saved: state.saved.map((l) => (l.id === id ? { ...l, name } : l)) });
+}
+
+export function removeFromList(id: string, songId: number) {
+  set({ saved: state.saved.map((l) => (l.id === id ? { ...l, songs: l.songs.filter((s) => s.id !== songId) } : l)) });
+}
+
+/** Match key for finding a made-list song among the user's own tracks. */
+export function libraryKey(title: string, artist: string): string {
+  const t = normalize(title.replace(/\s*[([].*?[)\]]/g, ''));
+  const a = normalize(artist.split(/\s+(?:feat\.?|featuring|ft\.?|&|with)\s+|,/i)[0]);
+  return `${t}|${a}`;
+}
+
+/** Plain text of a list, one song per line, for copying elsewhere. */
+export function listAsText(l: { name: string; songs: MadeSong[] }): string {
+  return [l.name, '', ...l.songs.map((s, i) => `${i + 1}. ${s.title} — ${s.artist}`)].join('\n');
+}

@@ -5,6 +5,7 @@ import { loadAccent } from './ui/hooks';
 import { applyLook } from './ui/look';
 import './styles.css';
 import './paper.css';
+import './discover.css';
 
 loadAccent();
 applyLook();

@@ -1,0 +1,106 @@
+/* ============ Discover: Hot 100 + Playlist Maker ============
+   Built from the shared variables so it follows both looks. */
+.dc-pad { padding-left: 16px; padding-right: 16px; }
+.dc-card { margin: 4px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.dc-title { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 18px 16px 8px; }
+.dc-title h2 { font-size: 18px; font-weight: 700; }
+.dc-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding-bottom: 10px; }
+.dc-state { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 24px 16px; color: var(--muted); font-size: 14px; }
+.dc-state.col { flex-direction: column; text-align: center; }
+.dc-wrap { flex-wrap: wrap; padding-top: 2px; }
+.icon-btn:disabled { opacity: .3; }
+
+/* chart rows */
+.dc-chart-row { gap: 10px; }
+.dc-rank { width: 28px; flex-shrink: 0; text-align: right; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.dc-move { flex-shrink: 0; min-width: 34px; text-align: center; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--muted); }
+.dc-move.up { color: var(--accent); }
+.dc-move.down { color: var(--danger); }
+.dc-move.new, .dc-move.re { color: var(--bg); background: var(--accent); border-radius: 3px; padding: 2px 0; }
+.dc-move.re { background: var(--muted); }
+.dc-move.big { font-size: 13px; padding: 3px 8px; min-width: 0; }
+.dc-stat { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex-shrink: 0; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; padding-right: 8px; }
+
+.dc-week { display: flex; align-items: center; justify-content: space-between; padding: 0 8px 6px; font-size: 15px; }
+
+/* highlight cards */
+.dc-highlights { display: flex; gap: 10px; overflow-x: auto; padding: 4px 16px 14px; scrollbar-width: none; scroll-snap-type: x mandatory; }
+.dc-highlights::-webkit-scrollbar { display: none; }
+.dc-hl { flex: 0 0 168px; display: flex; flex-direction: column; gap: 3px; padding: 12px; border-radius: 10px; background: var(--bg-2); border: 1px solid var(--line); scroll-snap-align: start; min-width: 0; }
+.dc-hl b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dc-hl-label { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); font-weight: 700; }
+.dc-hl-note { font-size: 12px; margin-top: 4px; }
+
+/* song page */
+.dc-artists { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 4px; }
+.dc-chip { display: inline-flex; align-items: center; gap: 2px; padding: 5px 8px 5px 12px; border-radius: 16px; background: var(--bg-3); font-size: 14px; }
+.dc-move-line { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 16px 4px; font-size: 14px; }
+.dc-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 10px 16px 0; }
+.dc-stat-box { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 4px; border-radius: 10px; background: var(--bg-2); border: 1px solid var(--line); }
+.dc-stat-box b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.dc-stat-box span { font-size: 11px; color: var(--muted); text-align: center; }
+.dc-rankchart { width: 100%; height: auto; display: block; }
+.dc-rankchart text { font-size: 9px; fill: var(--muted); font-family: inherit; }
+.dc-rankchart .grid { stroke: var(--line); stroke-width: 1; }
+.dc-rankchart .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.dc-rankchart .dot { fill: var(--accent); }
+.dc-rankchart .dot.last { fill: var(--bg); stroke: var(--accent); stroke-width: 2; }
+.dc-kv { padding: 0 16px; }
+.dc-kv-row { display: flex; align-items: baseline; gap: 8px; padding: 9px 0; font-size: 15px; }
+.dc-kv-row > span:first-child { color: var(--muted); flex-shrink: 0; }
+.dc-kv-row > span:last-child { text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dc-kv-row .lead { flex: 1; border-bottom: 1px dotted var(--line); transform: translateY(-4px); min-width: 12px; }
+.dc-bio { padding: 12px 16px 0; }
+.dc-bio p { margin: 6px 0; font-size: 15px; line-height: 1.5; -webkit-user-select: text; user-select: text; }
+.dc-bio p.clamp { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.dc-bio a { text-decoration: none; }
+
+/* artist */
+.dc-artist-pic { border-radius: 50%; }
+.dc-artist-head { display: flex; align-items: center; gap: 14px; padding: 4px 16px 10px; }
+.dc-artist-head b { font-size: 18px; }
+.dc-artist-sm { width: 64px; height: 64px; flex-shrink: 0; }
+.dc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 14px 10px; padding: 4px 16px 8px; }
+.dc-artist { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; font-size: 13px; text-align: center; }
+.dc-artist .cover { width: 100%; }
+.dc-artist > span.ellipsis { max-width: 100%; }
+.dc-count { position: absolute; top: 0; right: 4px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--accent); color: var(--bg); font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+
+/* song picking */
+.dc-pick .dc-check { width: 36px; height: 36px; flex-shrink: 0; display: grid; place-items: center; border-radius: 18px; border: 1.5px solid var(--line); color: var(--muted); margin-right: 8px; font-weight: 700; }
+.dc-pick.on .dc-check { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.dc-pick.fresh { animation: dc-fresh 1.2s ease-out; }
+@keyframes dc-fresh { from { background: color-mix(in srgb, var(--accent) 22%, transparent); } to { background: transparent; } }
+
+/* cover mosaics */
+.dc-mosaic { display: grid; grid-template-columns: 1fr 1fr; width: 48px; height: 48px; border-radius: 6px; overflow: hidden; background: var(--bg-3); flex-shrink: 0; }
+.dc-mosaic .cover { border-radius: 0; }
+.dc-mosaic.sm { width: 40px; height: 40px; }
+.dc-mosaic.big { width: min(52vw, 220px); height: min(52vw, 220px); border-radius: 8px; }
+
+/* bottom bar while making a list */
+.dc-bar { position: sticky; bottom: calc(var(--mini-h) + 14px); z-index: 2; display: flex; align-items: center; gap: 10px; margin: 12px 8px 0; padding: 8px 8px 8px 10px; border-radius: 12px; background: var(--bg-3); border: 1px solid var(--line); box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+.dc-bar-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.dc-bar-txt small { color: var(--muted); font-size: 12px; }
+.dc-bar .pill { height: 38px; }
+
+.dc-name { display: flex; flex-direction: column; gap: 4px; padding: 4px 0 8px; }
+.dc-name input { height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg-2); font-size: 17px; outline: none; }
+
+/* Paper look */
+[data-look="paper"] .dc-title h2 { font-weight: 400; font-size: 13px; letter-spacing: .2em; }
+[data-look="paper"] .dc-rank { font-weight: 400; }
+[data-look="paper"] .dc-hl, [data-look="paper"] .dc-stat-box, [data-look="paper"] .dc-bar, [data-look="paper"] .dc-name input { border-radius: 2px; }
+[data-look="paper"] .dc-hl-label { font-weight: 400; letter-spacing: .2em; color: var(--p-ink-2); }
+[data-look="paper"] .dc-stat-box b { font-weight: 400; }
+[data-look="paper"] .dc-chip, [data-look="paper"] .dc-move.new, [data-look="paper"] .dc-move.re { border-radius: 2px; }
+[data-look="paper"] .dc-move.new { background: var(--p-ink); color: var(--p-paper); text-shadow: none; }
+[data-look="paper"] .dc-move.up { color: #3F6B3A; }
+[data-look="paper"] .dc-move.big { font-weight: 400; }
+[data-look="paper"] .dc-pick.on .dc-check { background: var(--p-ink); border-color: var(--p-ink); color: var(--p-paper); }
+[data-look="paper"] .dc-rankchart .line { stroke: var(--p-ink); stroke-width: 1.6; }
+[data-look="paper"] .dc-rankchart .dot { fill: var(--p-ink); }
+[data-look="paper"] .dc-rankchart .dot.last { fill: var(--p-paper); stroke: var(--p-ink); }
+[data-look="paper"] .dc-count { background: var(--p-ink); color: var(--p-paper); text-shadow: none; }
+[data-look="paper"] .dc-bar { box-shadow: 0 6px 20px rgba(46, 45, 40, .12); }
+[data-look="paper"] .dc-bar { bottom: 8px; }

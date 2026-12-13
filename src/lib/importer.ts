@@ -1,7 +1,6 @@
 // Turns user-picked files (audio files, .zip archives, folders) into library tracks.
 import { Unzip, UnzipInflate, unzip as unzipAll } from 'fflate';
 import { parseBlob } from 'music-metadata';
-import { fromReplayGain } from './loudness';
 import { db } from './db';
 import { getAudio, putAudio, requestPersist } from './audioStore';
 import { extractLyrics } from './lyrics';
@@ -244,7 +243,6 @@ async function importOne(blob: Blob, ext: string, name: string): Promise<{ statu
 
   const pic = c.picture?.[0];
   const coverId = pic ? await saveCover(pic.data, pic.format) : '';
-  const rg = c.replayGainTrackGain ? fromReplayGain(c.replayGainTrackGain.dB, c.replayGainTrackPeak?.ratio) : null;
   let duration = meta.format.duration ?? 0;
   if (!duration) duration = await probeDuration(blob);
 
@@ -273,7 +271,6 @@ async function importOne(blob: Blob, ext: string, name: string): Promise<{ statu
     playCount: 0,
     lastPlayedAt: 0,
     srcName: normalize(baseName(name)),
-    ...(rg ? { loudness: rg.lufs, peak: rg.peak } : {}),
   };
   await db.tracks.add(track);
   const lyrics = extractLyrics(c.lyrics);

@@ -190,7 +190,8 @@ export function SearchScreen() {
 
 // ---------- Library ----------
 export function LibraryScreen() {
-  const { tracks, albums, artists, playlists, loaded } = useLibrary();  const { push } = useShell();
+  const { tracks, albums, artists, playlists, loaded } = useLibrary();
+  const { push } = useShell();
   return (
     <div className="screen">
       <Header title="Library" large right={<button className="icon-btn" aria-label="Import" onClick={() => push({ name: 'import' })}><Icon.Import /></button>} />
@@ -198,11 +199,11 @@ export function LibraryScreen() {
         <NavRow icon={<Icon.ListIcon />} label={tr('Playlists', '歌单')} count={playlists.length} to={{ name: 'playlists' }} />
         <NavRow icon={<Icon.HeartFill className="accent" />} label={tr('Liked Songs', '喜欢的歌')} count={tracks.filter((t) => t.liked).length} to={{ name: 'liked' }} />
         <NavRow icon={<Icon.Clock />} label={tr('Recently Played', '最近播放')} to={{ name: 'recent' }} />
-        <NavRow icon={<Icon.Chart />} label={tr('Listening stats', '听歌报告')} to={{ name: 'insights' }} />
         <NavRow icon={<Icon.Note />} label={tr('Songs', '歌曲')} count={tracks.length} to={{ name: 'songs' }} />
         <NavRow icon={<Icon.Disc />} label={tr('Albums', '专辑')} count={albums.length} to={{ name: 'albums' }} />
         <NavRow icon={<Icon.User />} label={tr('Artists', '歌手')} count={artists.length} to={{ name: 'artists' }} />
-        <NavRow icon={<Icon.Import />} label={tr('Import music', '导入音乐')} to={{ name: 'import' }} />        <NavRow icon={<Icon.Settings />} label={tr('Settings & backup', '设置与备份')} to={{ name: 'settings' }} />
+        <NavRow icon={<Icon.Import />} label={tr('Import music', '导入音乐')} to={{ name: 'import' }} />
+        <NavRow icon={<Icon.Settings />} label={tr('Settings & backup', '设置与备份')} to={{ name: 'settings' }} />
       </div>
       {loaded && !tracks.length && <NeedsMusic />}
       {albums.length > 0 && (
