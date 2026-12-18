@@ -14,6 +14,23 @@ export interface Playlist {
   trackIds: string[];
   createdAt: number;
   updatedAt: number;
+  /**
+   * For a playlist made in the Playlist Maker: every song it was made with, in order.
+   * A song with a trackId has been found in the library and put in the playlist (once:
+   * removing it from the playlist doesn't bring it back). One without is missing, and is
+   * added in its place as soon as a matching song is imported.
+   */
+  wanted?: WantedSong[];
+}
+
+export interface WantedSong {
+  title: string;
+  artist: string;
+  aka?: string[];
+  album?: string;
+  cover?: string;
+  duration?: number;
+  trackId?: string;
 }
 
 export interface Play {

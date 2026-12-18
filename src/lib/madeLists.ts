@@ -1,7 +1,6 @@
 // Song lists made with the Playlist Maker: song facts only (title, artist, album, cover), no audio.
 // The list being built and the saved lists live in localStorage on this phone.
 import { useSyncExternalStore } from 'react';
-import { normalize } from './text';
 
 export interface MadeSong {
   id: number; // Deezer track id
@@ -10,6 +9,8 @@ export interface MadeSong {
   album: string;
   cover?: string;
   duration: number;
+  /** Other names the artist goes by (Jay Chou / 周杰倫), for finding the song in the library. */
+  aka?: string[];
 }
 
 export interface MadeList {
@@ -18,6 +19,8 @@ export interface MadeList {
   genre?: string;
   songs: MadeSong[];
   createdAt: number;
+  /** The library playlist made from this list, which fills in as its songs are imported. */
+  playlistId?: string;
 }
 
 interface State {
@@ -102,16 +105,15 @@ export function renameList(id: string, name: string) {
   set({ saved: state.saved.map((l) => (l.id === id ? { ...l, name } : l)) });
 }
 
+export function linkPlaylist(id: string, playlistId: string) {
+  set({ saved: state.saved.map((l) => (l.id === id ? { ...l, playlistId } : l)) });
+}
+
 export function removeFromList(id: string, songId: number) {
   set({ saved: state.saved.map((l) => (l.id === id ? { ...l, songs: l.songs.filter((s) => s.id !== songId) } : l)) });
 }
 
-/** Match key for finding a made-list song among the user's own tracks. */
-export function libraryKey(title: string, artist: string): string {
-  const t = normalize(title.replace(/\s*[([].*?[)\]]/g, ''));
-  const a = normalize(artist.split(/\s+(?:feat\.?|featuring|ft\.?|&|with)\s+|,/i)[0]);
-  return `${t}|${a}`;
-}
+export { libraryKey } from './songMatch';
 
 /** Plain text of a list, one song per line, for copying elsewhere. */
 export function listAsText(l: { name: string; songs: MadeSong[] }): string {

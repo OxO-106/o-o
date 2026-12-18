@@ -1,7 +1,7 @@
 // Import and Settings screens.
 import { useEffect, useRef, useState } from 'react';
 import { PALETTES, setLook, setPalette, tr, useLook, usePalette } from './look';
-import { deleteTracks, exportBackup, restoreBackup, saveFile } from '../lib/actions';
+import { deleteTracks, exportBackup, fillPlaylists, restoreBackup, saveFile } from '../lib/actions';
 import { storageEstimate, requestPersist } from '../lib/audioStore';
 import type { ImportProgress, ImportResult, LyricsScanResult } from '../lib/importer';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -31,7 +31,8 @@ export function ImportScreen() {
       const { importFiles } = await import('../lib/importer');
       const r = await importFiles(files, setProgress);
       setResult(r);
-      if (r.added) toast(tr(`Imported ${r.added} songs`, `已导入 ${r.added} 首歌`));
+      const filled = r.added ? await fillPlaylists() : 0;
+      if (r.added) toast(tr(`Imported ${r.added} songs`, `已导入 ${r.added} 首歌`) + (filled ? tr(` · ${filled} filled into playlists`, `，${filled} 首补进了歌单`) : ''));
       else if (r.lyricsMatched) toast(tr(`Attached ${r.lyricsMatched} lyrics`, `已配上 ${r.lyricsMatched} 份歌词`));
     } catch (e) {
       toast(tr('Import failed: ', '导入失败：') + (e instanceof Error ? e.message : String(e)));

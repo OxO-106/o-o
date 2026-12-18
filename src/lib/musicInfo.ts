@@ -1,6 +1,7 @@
 // Song and artist facts from the open web, used by Charts and the Playlist Maker:
-// - Deezer's public API (no account) for genres, popular artists, top songs, albums.
+// - Deezer's public API (no account) for genres, popular artists, songs, covers, albums.
 //   It doesn't allow cross-origin fetch, but it does offer JSONP, so requests go through a <script> tag.
+// - Apple's iTunes Search (no account, allows fetch) for the order of a singer's most popular songs.
 // - Wikipedia's REST summary for a short artist bio.
 // Only names typed or tapped by the user are sent.
 
@@ -24,6 +25,8 @@ export interface DzTrack {
   explicit_lyrics?: boolean;
   artist: { id: number; name: string };
   album: { id: number; title: string; cover_medium?: string; cover_big?: string };
+  /** Other names the artist goes by (Jay Chou / 周杰倫), when known. */
+  aka?: string[];
 }
 
 export interface DzAlbum {
@@ -192,13 +195,152 @@ export function dedupeSongs(tracks: DzTrack[]): DzTrack[] {
   });
 }
 
-/** An artist's most popular songs, one version each, most popular first (up to 100). */
-export function topSongs(artistId: number): Promise<DzTrack[]> {
-  return cached(`top:${artistId}`, async () => {
+/** Deezer's own ranking of an artist's songs (plays by Deezer listeners), one version each. */
+function deezerTop(artistId: number): Promise<DzTrack[]> {
+  return cached(`dztop:${artistId}`, async () => {
     const r = await jsonp<{ data: DzTrack[] }>(`/artist/${artistId}/top`, { limit: 100 });
-    // Keep songs where this artist leads; features on others' songs come later anyway.
     return dedupeSongs(r.data);
   });
+}
+
+/**
+ * An artist's most popular songs, one version each, most popular first (up to 100).
+ * The order comes from Apple's iTunes Search (no key), asked in the store where the singer
+ * is most listened to; each song is matched to Deezer for its cover, album and length, or
+ * kept with Apple's details when Deezer has no match. Deezer's own ranking fills in after,
+ * and is the whole answer when iTunes can't be reached or doesn't know the singer.
+ */
+export function topSongs(artistId: number, artistName: string): Promise<DzTrack[]> {
+  return cached(`top:${artistId}`, async () => {
+    const dz = await deezerTop(artistId);
+    let ranked: ItTrack[] = [];
+    let it: { artistId: number; artistName: string } | undefined;
+    try {
+      it = await itunesArtist(artistName);
+      const store = storeFor([artistName, it?.artistName ?? '', ...dz.slice(0, 10).map((t) => t.title)].join(' '));
+      ranked = await itunesTop(artistName, store, it?.artistId);
+    } catch {
+      /* iTunes down: Deezer's order */
+    }
+    if (!ranked.length) return dz;
+
+    const byKey = new Map(dz.map((t) => [songKey(t.title), t]));
+    const matched = await mapLimit(ranked.slice(0, ITUNES_MATCH), 6, async (it) => {
+      const dzHit = byKey.get(songKey(it.trackName)) ?? (await findArtistSong(it.trackName, artistId, artistName));
+      return dzHit ?? fromItunes(it);
+    });
+    // Every name this singer goes by, so their songs are found in the library under either.
+    const names = [...new Set([artistName, it?.artistName].filter((n): n is string => !!n))];
+    return dedupeSongs([...matched.filter((t): t is DzTrack => !!t), ...dz])
+      .slice(0, 100)
+      .map((t) => (t.artist.id === artistId || t.id < 0 ? { ...t, aka: names.filter((n) => n !== t.artist.name) } : t));
+  });
+}
+
+// ---------- iTunes Search ----------
+const ITUNES = 'https://itunes.apple.com/search';
+/** How many iTunes songs to look up on Deezer; the rest of the list is Deezer's own order. */
+const ITUNES_MATCH = 40;
+
+interface ItTrack {
+  trackId: number;
+  trackName: string;
+  artistId: number;
+  artistName: string;
+  collectionName?: string;
+  artworkUrl100?: string;
+  trackTimeMillis?: number;
+}
+
+/**
+ * The iTunes store whose ranking fits this singer, guessed from the script of their name
+ * and song titles: Apple orders results by popularity in that country, so a Mandarin singer
+ * asked in the US store gets live cuts and duets instead of their hits.
+ */
+export function storeFor(text: string): string {
+  if (/[\u3040-\u30ff]/.test(text)) return 'JP';
+  if (/[\uac00-\ud7af]/.test(text)) return 'KR';
+  if (/[\u4e00-\u9fff]/.test(text)) return 'TW';
+  return 'US';
+}
+
+/** Apple's entry for this singer: its id is the same in every store, and its name is the one
+ *  the singer is known by at home (周杰倫 for "Jay Chou"), which tells which store to ask. */
+function itunesArtist(artistName: string): Promise<{ artistId: number; artistName: string } | undefined> {
+  return cached(`ita:${key(artistName)}`, async () => {
+    const q = new URLSearchParams({ term: artistName, entity: 'musicArtist', limit: '5', country: 'US' });
+    const r = await fetch(`${ITUNES}?${q}`);
+    if (!r.ok) throw new Error(`iTunes ${r.status}`);
+    const all = ((await r.json()) as { results?: { artistId: number; artistName: string }[] }).results ?? [];
+    return all.find((a) => key(a.artistName) === key(artistName)) ?? all[0];
+  });
+}
+
+/** The singer's songs in the order Apple ranks them in this store, studio versions, one each. */
+function itunesTop(artistName: string, country: string, artistId?: number): Promise<ItTrack[]> {
+  return cached(`it:${country}:${key(artistName)}`, async () => {
+    const q = new URLSearchParams({ term: artistName, entity: 'song', attribute: 'artistTerm', limit: '100', country });
+    const r = await fetch(`${ITUNES}?${q}`);
+    if (!r.ok) throw new Error(`iTunes ${r.status}`);
+    const all = ((await r.json()) as { results?: ItTrack[] }).results ?? [];
+    return mainArtistSongs(all, artistId);
+  });
+}
+
+/** "(Live)", "(Instrumental)", "- Karaoke", "(伴奏)": versions that aren't the song people mean. */
+const NOT_THE_SONG = /[([（【-][^)\]）】]*(?:\blive\b|instrumental|\binst\b|karaoke|off vocal|伴奏|現場|现场|ライブ|カラオケ|라이브)/i;
+
+/** Keep only the songs led by this artist (or the one most results are by), studio versions, one each, in order. */
+export function mainArtistSongs<T extends { artistId: number; trackName: string }>(all: T[], artistId?: number): T[] {
+  const counts = new Map<number, number>();
+  for (const t of all) counts.set(t.artistId, (counts.get(t.artistId) ?? 0) + 1);
+  const main = artistId && counts.has(artistId) ? artistId : [...counts].sort((x, y) => y[1] - x[1])[0]?.[0];
+  const seen = new Set<string>();
+  return all.filter((t) => {
+    if (t.artistId !== main || NOT_THE_SONG.test(t.trackName)) return false;
+    const k = songKey(t.trackName);
+    if (!k || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
+/** A song Deezer doesn't have, shown with Apple's details. Negative id so it never clashes with a Deezer id. */
+function fromItunes(t: ItTrack): DzTrack {
+  return {
+    id: -t.trackId,
+    title: t.trackName,
+    duration: Math.round((t.trackTimeMillis ?? 0) / 1000),
+    artist: { id: 0, name: t.artistName },
+    album: { id: 0, title: t.collectionName ?? '', cover_medium: t.artworkUrl100?.replace('100x100', '300x300') },
+  };
+}
+
+/** A Deezer track of this title by this artist (lead or credited), or nothing. */
+async function findArtistSong(title: string, artistId: number, artistName: string): Promise<DzTrack | undefined> {
+  return cached(`fas:${artistId}|${key(title)}`, async () => {
+    const r = await jsonp<{ data: DzTrack[] }>('/search', { q: `artist:"${artistName}" track:"${title}"`, limit: 10 });
+    const k = songKey(title);
+    const mine = r.data.filter((t) => t.artist.id === artistId);
+    return mine.find((t) => songKey(t.title) === k);
+  });
+}
+
+async function mapLimit<T, R>(items: T[], limit: number, fn: (x: T) => Promise<R>): Promise<(R | undefined)[]> {
+  const out: (R | undefined)[] = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      try {
+        out[i] = await fn(items[i]);
+      } catch {
+        out[i] = undefined;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
 }
 
 export function artistAlbums(artistId: number): Promise<DzAlbum[]> {

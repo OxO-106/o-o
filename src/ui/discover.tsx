@@ -10,10 +10,11 @@ import {
   artist as loadArtist, type DzArtist, type DzTrack,
 } from '../lib/musicInfo';
 import {
-  clearDraft, deleteList, libraryKey, listAsText, moveInDraft, removeFromDraft, removeFromList, renameList, saveDraft,
+  clearDraft, deleteList, linkPlaylist, listAsText, moveInDraft, removeFromDraft, removeFromList, renameList, saveDraft,
   setDraftGenre, toggleDraft, useMade, type MadeSong,
 } from '../lib/madeLists';
-import { createPlaylist } from '../lib/actions';
+import { createLinkedPlaylist } from '../lib/actions';
+import { findInLibrary, indexLibrary } from '../lib/songMatch';
 import type { Track } from '../lib/library';
 import { formatTime } from '../lib/text';
 import { player } from '../player/player';
@@ -42,7 +43,7 @@ function useAsync<T>(make: () => Promise<T>, deps: unknown[]) {
   return { ...state, retry: () => setN((x) => x + 1) };
 }
 
-function WebCover({ url, label, round, className = '' }: { url?: string; label?: string; round?: boolean; className?: string }) {
+export function WebCover({ url, label, round, className = '' }: { url?: string; label?: string; round?: boolean; className?: string }) {
   const [bad, setBad] = useState(false);
   return (
     <div className={`cover ${round ? 'round' : ''} ${className}`}>
@@ -85,20 +86,13 @@ function fmtDate(d: string) {
 }
 
 function toMade(t: DzTrack): MadeSong {
-  return { id: t.id, title: t.title, artist: t.artist.name, album: t.album.title, cover: t.album.cover_medium, duration: t.duration };
+  return { id: t.id, title: t.title, artist: t.artist.name, album: t.album.title, cover: t.album.cover_medium, duration: t.duration, ...(t.aka?.length ? { aka: t.aka } : {}) };
 }
 
-/** Map from libraryKey to the user's own track, for "in your library" marks. */
+/** The user's own tracks by match key, for "in your library" marks. */
 function useLibraryIndex() {
   const { tracks } = useLibrary();
-  return useMemo(() => {
-    const m = new Map<string, Track>();
-    for (const t of tracks) {
-      const k = libraryKey(t.title, t.artist);
-      if (!m.has(k)) m.set(k, t);
-    }
-    return m;
-  }, [tracks]);
+  return useMemo(() => indexLibrary(tracks), [tracks]);
 }
 
 function MoveBadge({ m, big }: { m: Move; big?: boolean }) {
@@ -293,7 +287,7 @@ export function ChartSongScreen({ song, artist, date }: { song: string; artist: 
     const weeks = all.slice(Math.max(0, i - 15), i + 1);
     return rankHistory(song, artist, weeks);
   }, [song, artist, date]);
-  const mine = lib.get(libraryKey(song, artist));
+  const mine = findInLibrary(lib, { title: song, artist });
   const inDraft = dz.data ? made.draft.some((s) => s.id === dz.data!.id) : false;
 
   return (
@@ -414,7 +408,7 @@ export function WebArtistScreen({ artist: name, id }: { artist: string; id?: num
   const { push } = useShell();
   const made = useMade();
   const a = useAsync(async () => (id ? loadArtist(id) : (await findArtist(name)) ?? null), [name, id]);
-  const top = useAsync(async () => (a.data ? topSongs(a.data.id) : []), [a.data?.id]);
+  const top = useAsync(async () => (a.data ? topSongs(a.data.id, a.data.name) : []), [a.data?.id]);
   const wiki = useAsync(() => wikiSummary(a.data?.name ?? name), [a.data?.name ?? name]);
   const chart = useAsync(() => loadChart(), []);
   const onChart = useMemo(() => {
@@ -593,7 +587,7 @@ const ROUND = 5;
 export function MakerArtistScreen({ id, artist: name }: { id: number; artist: string }) {
   const { push } = useShell();
   const made = useMade();
-  const songs = useAsync(() => topSongs(id), [id]);
+  const songs = useAsync(() => topSongs(id, name), [id, name]);
   const info = useAsync(() => loadArtist(id), [id]);
   const [shown, setShown] = useState(ROUND);
   const freshFrom = useRef(0);
@@ -690,7 +684,7 @@ export function MakerDraftScreen() {
                 <WebCover url={s.cover} label={s.album} className="row-cover" />
                 <div className="row-text">
                   <div className="row-title">{s.title}</div>
-                  <div className="row-sub">{s.artist} · {formatTime(s.duration)}{lib.has(libraryKey(s.title, s.artist)) ? tr(' · in library', ' · 库中有') : ''}</div>
+                  <div className="row-sub">{s.artist} · {formatTime(s.duration)}{findInLibrary(lib, s) ? tr(' · in library', ' · 库中有') : ''}</div>
                 </div>
                 <button className="icon-btn dim" disabled={i === 0} aria-label={tr('Move up', '上移')} onClick={() => moveInDraft(i, i - 1)}><Icon.ChevronDown size={18} style={{ transform: 'rotate(180deg)' }} /></button>
                 <button className="icon-btn dim" aria-label={tr(`Remove ${s.title}`, `移除 ${s.title}`)} onClick={() => removeFromDraft(s.id)}><Icon.Close size={18} /></button>
@@ -711,11 +705,13 @@ export function MadeListScreen({ id }: { id: string }) {
   const { pop, push, toast } = useShell();
   const made = useMade();
   const lib = useLibraryIndex();
+  const { playlists } = useLibrary();
   const l = made.saved.find((x) => x.id === id);
   if (!l) {
     return <div className="screen"><Header title={tr('List', '歌单')} /><p className="muted pad center">{tr('This list was deleted.', '这个歌单已删除。')}</p></div>;
   }
-  const matches = l.songs.map((s) => lib.get(libraryKey(s.title, s.artist))).filter((t): t is Track => !!t);
+  const matches = l.songs.map((s) => findInLibrary(lib, s)).filter((t): t is Track => !!t);
+  const linked = l.playlistId ? playlists.find((p) => p.id === l.playlistId) : undefined;
   const mins = Math.round(l.songs.reduce((s, t) => s + t.duration, 0) / 60);
   const copy = async () => {
     try {
@@ -726,8 +722,10 @@ export function MadeListScreen({ id }: { id: string }) {
     }
   };
   const toLibrary = async () => {
-    const pid = await createPlaylist(l.name, matches.map((t) => t.id));
-    toast(tr(`Playlist made with ${matches.length} songs`, `已用 ${matches.length} 首歌建好歌单`));
+    const pid = await createLinkedPlaylist(l.name, l.songs);
+    linkPlaylist(l.id, pid);
+    const missing = l.songs.length - matches.length;
+    toast(missing ? tr(`Playlist made · ${missing} missing, added when you import them`, `歌单已建好 · 缺 ${missing} 首，导入后自动补上`) : tr('Playlist made', '歌单已建好'));
     push({ name: 'playlist', id: pid });
   };
   return (
@@ -739,14 +737,18 @@ export function MadeListScreen({ id }: { id: string }) {
         <div className="muted small">{[l.genre, tr(`${l.songs.length} songs`, `${l.songs.length} 首`), tr(`${mins} min`, `${mins} 分钟`), new Date(l.createdAt).toLocaleDateString()].filter(Boolean).join(' · ')}</div>
       </div>
       <div className="dc-pad dc-actions">
-        {matches.length > 0 && <button className="pill accent" onClick={() => void toLibrary()}>{tr(`Make playlist from ${matches.length} in library`, `用库里的 ${matches.length} 首建歌单`)}</button>}
+        {linked ? (
+          <button className="pill accent" onClick={() => push({ name: 'playlist', id: linked.id })}>{tr(`Open playlist (${matches.length} of ${l.songs.length} ready)`, `打开歌单（已有 ${matches.length}/${l.songs.length} 首）`)}</button>
+        ) : (
+          <button className="pill accent" onClick={() => void toLibrary()}>{tr(`Make playlist (${matches.length} of ${l.songs.length} in library)`, `建成歌单（库里有 ${matches.length}/${l.songs.length} 首）`)}</button>
+        )}
         <button className="pill" onClick={() => void copy()}>{tr('Copy as text', '复制文字')}</button>
         <button className="pill" onClick={() => { const n = prompt(tr('List name', '歌单名称'), l.name); if (n?.trim()) renameList(l.id, n.trim()); }}>{tr('Rename', '重命名')}</button>
         <button className="pill danger" onClick={() => { if (confirm(tr(`Delete “${l.name}”?`, `删除“${l.name}”？`))) { deleteList(l.id); pop(); } }}>{tr('Delete', '删除')}</button>
       </div>
       <div className="list">
         {l.songs.map((s, i) => {
-          const mine = lib.get(libraryKey(s.title, s.artist));
+          const mine = findInLibrary(lib, s);
           return (
             <div key={s.id} className="row">
               <span className="row-num">{i + 1}</span>

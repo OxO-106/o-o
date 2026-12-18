@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { player } from '../player/player';
+import { fillPlaylists } from '../lib/actions';
 import { ActionSheet, Toasts } from './components';
 import { LibraryProvider } from './hooks';
 import { ImportScreen, SettingsScreen } from './manage';
@@ -77,6 +78,11 @@ function Frame() {
   useEffect(() => {
     player.onError = toast;
   }, [toast]);
+
+  // Songs that arrived some other way (a restore, an older version's import) still fill their playlists.
+  useEffect(() => {
+    void fillPlaylists().catch(() => {});
+  }, []);
 
   return (
     <div className="app">

@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { player } from '../player/player';
 import { disp, tr } from './look';
-import { createPlaylist, deletePlaylist, deleteTracks, renamePlaylist, setPlaylistTracks } from '../lib/actions';
+import { createPlaylist, deletePlaylist, deleteTracks, dropWanted, renamePlaylist, setPlaylistTracks } from '../lib/actions';
+import { WebCover } from './discover';
 import { byTitle, search, type Album, type Track } from '../lib/library';
 import { formatTime, sortName } from '../lib/text';
 import { Cover, Empty, Header, PlayBar, SortableList, TrackList, TrackRow, usePlaylistPicker, useTrackMenu } from './components';
@@ -432,6 +433,8 @@ export function PlaylistScreen({ id }: { id: string }) {
   const ids = tracks.map((t) => t.id);
   const cover = tracks.find((t) => t.coverId)?.coverId;
   const removeAt = (i: number) => setPlaylistTracks(p.id, ids.filter((_, k) => k !== i));
+  // Playlist Maker songs not in the library yet; they're added in place when imported.
+  const missing = (p.wanted ?? []).map((w, i) => ({ w, i })).filter(({ w }) => !w.trackId);
 
   const more = () =>
     openSheet({
@@ -459,7 +462,7 @@ export function PlaylistScreen({ id }: { id: string }) {
           <div className="hero">
             <Cover id={cover} size="full" label={p.name} className="hero-cover" />
             <h1 className="hero-title">{p.name}</h1>
-            <div className="muted small">{tr(`${tracks.length} songs`, `${tracks.length} 首`)} · {totalTime(tracks)}</div>
+            <div className="muted small">{tr(`${tracks.length} songs`, `${tracks.length} 首`)} · {totalTime(tracks)}{missing.length ? tr(` · ${missing.length} missing`, ` · 缺 ${missing.length} 首`) : ''}</div>
           </div>
           <PlayBar ids={ids} from={p.id} />
           <button className="row add-row" onClick={() => push({ name: 'addToPlaylist', id: p.id })}>
@@ -471,6 +474,24 @@ export function PlaylistScreen({ id }: { id: string }) {
             from={p.id}
             extraActions={(_, i) => [{ label: tr('Remove from this playlist', '从这个歌单移除'), icon: <Icon.Close />, onClick: () => void removeAt(i) }]}
           />
+          {missing.length > 0 && (
+            <>
+              <h2 className="section-title">{tr(`Missing (${missing.length})`, `还缺 ${missing.length} 首`)}</h2>
+              <p className="muted small" style={{ padding: '0 16px 8px' }}>{tr('Not in your library yet. Import them and they go into this playlist in their place.', '音乐库里还没有。导入后会自动放进这个歌单的原位置。')}</p>
+              <div className="list missing-list">
+                {missing.map(({ w, i }) => (
+                  <div key={`${i}-${w.title}`} className="row missing">
+                    <WebCover url={w.cover} label={w.album} className="row-cover" />
+                    <div className="row-text">
+                      <div className="row-title">{w.title}</div>
+                      <div className="row-sub">{w.artist}{w.duration ? ` · ${formatTime(w.duration)}` : ''} · {tr('missing', '缺')}</div>
+                    </div>
+                    <button className="icon-btn dim" aria-label={tr(`Stop waiting for ${w.title}`, `不再等 ${w.title}`)} onClick={() => void dropWanted(p.id, i)}><Icon.Close size={18} /></button>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
         </>
       )}
       {editing && (
