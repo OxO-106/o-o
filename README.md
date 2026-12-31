@@ -18,7 +18,7 @@ After the first open, the app works fully offline. When a new version is publish
 - Songs, Albums, Artists, Playlists, Liked Songs, Recently Played
 - Instant search
 - Discover tab (needs internet): the Billboard Hot 100 with rank changes, week-by-week browsing, song and artist info
-- Playlist Maker: pick a genre, then popular singers, then their best-known songs, and save the list
+- Playlist Maker: pick a genre, then popular singers, then their best-known songs, and save the list. Singers and songs come from QQ Music first, then Deezer and Apple. Or search an album, show or game and pick from its soundtrack
 - Queue: play next, add to queue, reorder
 - Shuffle and repeat
 - Background playback and lock-screen controls

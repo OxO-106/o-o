@@ -1,4 +1,5 @@
 // App-wide UI state: tab navigation stacks, action sheet, toasts, player overlays.
+import type { WebAlbum } from '../lib/albums';
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 
 export type Route =
@@ -23,6 +24,7 @@ export type Route =
   | { name: 'webArtist'; artist: string; id?: number }
   | { name: 'maker' }
   | { name: 'makerArtist'; id: number; artist: string }
+  | { name: 'makerAlbum'; album: WebAlbum }
   | { name: 'makerDraft' }
   | { name: 'madeList'; id: string };
 

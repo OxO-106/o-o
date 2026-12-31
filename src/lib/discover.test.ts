@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { highlights, leadArtist, movement, neighbour, parseChart, splitArtists, type ChartEntry } from './billboard';
-import { dedupeSongs, matchGenre, songKey, type DzTrack } from './musicInfo';
+import { dedupeSongs, matchGenre, playlistWords, songKey, type DzTrack } from './musicInfo';
 import { libraryKey, listAsText } from './madeLists';
 
 const e = (rank: number, lastWeek: number | null, weeks: number, peak = rank): ChartEntry => ({ song: `S${rank}`, artist: 'A', rank, lastWeek, peak, weeks });
@@ -55,6 +55,13 @@ describe('musicInfo', () => {
     expect(matchGenre('funk', list)?.id).toBe(169);
     expect(matchGenre('说唱', list)?.id).toBe(116);
     expect(matchGenre('shoegaze', list)).toBeUndefined();
+  });
+
+  it('searches playlists with words people use', () => {
+    expect(playlistWords('Asian Music', list)).toBe('Asian pop');
+    expect(playlistWords('funk', list)).toBe('Soul funk');
+    expect(playlistWords('Metal', [{ id: 464, name: 'Metal' }])).toBe('Metal');
+    expect(playlistWords('shoegaze', list)).toBe('shoegaze');
   });
 
   it('treats versions of a song as one', () => {

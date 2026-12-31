@@ -6,7 +6,7 @@ import { ActionSheet, Toasts } from './components';
 import { LibraryProvider } from './hooks';
 import { ImportScreen, SettingsScreen } from './manage';
 import {
-  ChartScreen, ChartSongScreen, DiscoverScreen, MadeListScreen, MakerArtistScreen, MakerDraftScreen, MakerScreen, WebArtistScreen,
+  ChartScreen, ChartSongScreen, DiscoverScreen, MadeListScreen, MakerAlbumScreen, MakerArtistScreen, MakerDraftScreen, MakerScreen, WebArtistScreen,
 } from './discover';
 import { MiniPlayer, NowPlaying, QueueSheet } from './playerViews';
 import {
@@ -47,6 +47,7 @@ function Screen({ route, paper }: { route: Route; paper: boolean }) {
     case 'webArtist': return <WebArtistScreen artist={route.artist} id={route.id} />;
     case 'maker': return <MakerScreen />;
     case 'makerArtist': return <MakerArtistScreen id={route.id} artist={route.artist} />;
+    case 'makerAlbum': return <MakerAlbumScreen album={route.album} />;
     case 'makerDraft': return <MakerDraftScreen />;
     case 'madeList': return <MadeListScreen id={route.id} />;
   }

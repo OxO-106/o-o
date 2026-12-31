@@ -1,13 +1,19 @@
 // Song and artist facts from the open web, used by Charts and the Playlist Maker:
-// - Deezer's public API (no account) for genres, popular artists, songs, covers, albums.
+// - Deezer's public API (no account) for the genre list, albums, and whatever QQ Music lacks.
 //   It doesn't allow cross-origin fetch, but it does offer JSONP, so requests go through a <script> tag.
+// - QQ Music (qqMusic.ts), asked first for singers, their songs and most genres, also JSONP.
 // - Apple's iTunes Search (no account, allows fetch) for the order of a singer's most popular songs.
 // - Wikipedia's REST summary for a short artist bio.
 // Only names typed or tapped by the user are sent.
 
+import { jsonp as jsonpUrl } from './jsonp';
+import { QQ_GENRES, WESTERN_GENRES, genreLabel, qqGenreSingers, qqSearchSingers, qqTopSongs, rankAcross, type QqGenre, type QqSinger, type QqSong } from './qqMusic';
+import { simplify } from './songMatch';
+
 const DEEZER = 'https://api.deezer.com';
 
 export interface DzArtist {
+  /** Deezer's id, or minus the QQ Music id for a singer from there. */
   id: number;
   name: string;
   picture_medium?: string;
@@ -23,7 +29,7 @@ export interface DzTrack {
   duration: number;
   rank?: number;
   explicit_lyrics?: boolean;
-  artist: { id: number; name: string };
+  artist: { id: number; name: string; picture_medium?: string };
   album: { id: number; title: string; cover_medium?: string; cover_big?: string };
   /** Other names the artist goes by (Jay Chou / 周杰倫), when known. */
   aka?: string[];
@@ -44,38 +50,20 @@ export interface DzGenre {
   name: string;
 }
 
-let seq = 0;
-function jsonp<T>(path: string, params: Record<string, string | number> = {}): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const cb = `__oo_dz${++seq}`;
-    const q = new URLSearchParams({ ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])), output: 'jsonp', callback: cb });
-    const s = document.createElement('script');
-    const w = window as unknown as Record<string, unknown>;
-    const done = () => {
-      clearTimeout(timer);
-      delete w[cb];
-      s.remove();
-    };
-    const timer = setTimeout(() => {
-      done();
-      reject(new Error('Timed out'));
-    }, 12000);
-    w[cb] = (data: T & { error?: { message?: string } }) => {
-      done();
-      if (data && typeof data === 'object' && 'error' in data && data.error) reject(new Error(data.error.message || 'Deezer error'));
-      else resolve(data);
-    };
-    s.onerror = () => {
-      done();
-      reject(new Error('Network error'));
-    };
-    s.src = `${DEEZER}${path}?${q}`;
-    document.head.appendChild(s);
-  });
+export async function deezer<T>(path: string, params: Record<string, string | number> = {}): Promise<T> {
+  const q = new URLSearchParams({ ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])), output: 'jsonp' });
+  for (let tries = 0; ; tries++) {
+    const data = await jsonpUrl<T & { error?: { message?: string; code?: number } }>((cb) => `${DEEZER}${path}?${q}&callback=${cb}`);
+    const error = data && typeof data === 'object' && 'error' in data ? data.error : undefined;
+    if (!error) return data;
+    // Deezer answers 50 requests per 5 seconds; code 4 means wait for the next window.
+    if (error.code !== 4 || tries === 3) throw new Error(error.message || 'Deezer error');
+    await new Promise((done) => setTimeout(done, 2000));
+  }
 }
 
 const memo = new Map<string, Promise<unknown>>();
-function cached<T>(key: string, make: () => Promise<T>): Promise<T> {
+export function cached<T>(key: string, make: () => Promise<T>): Promise<T> {
   let p = memo.get(key) as Promise<T> | undefined;
   if (!p) {
     p = make();
@@ -87,7 +75,7 @@ function cached<T>(key: string, make: () => Promise<T>): Promise<T> {
 
 // ---------- genres ----------
 export function genres(): Promise<DzGenre[]> {
-  return cached('genres', async () => (await jsonp<{ data: DzGenre[] }>('/genre')).data.filter((g) => g.id !== 0));
+  return cached('genres', async () => (await deezer<{ data: DzGenre[] }>('/genre')).data.filter((g) => g.id !== 0));
 }
 
 /** Common ways to name a genre, mapped to Deezer's genre names. */
@@ -124,50 +112,119 @@ export function matchGenre(input: string, list: DzGenre[]): DzGenre | undefined 
   );
 }
 
+/** The QQ Music genre a typed genre names, if any (Traditional or Simplified, "C-pop", "华语", …). */
+export function matchQqGenre(input: string): QqGenre | undefined {
+  const flat = (x: string) => key(simplify(x)).replace(/ /g, '');
+  const k = flat(input);
+  return k ? QQ_GENRES.find((g) => flat(g.en) === k || flat(g.zh) === k || g.aliases.includes(k)) : undefined;
+}
+
+/**
+ * What to search playlists for, per Deezer genre. Deezer's own list of a genre's artists is no use
+ * (it's the same for every genre), and people don't name playlists "Films/Games".
+ */
+const PLAYLIST_WORDS: Record<string, string> = {
+  Reggaeton: 'Reggaeton hits', Dance: 'Dance hits', Alternative: 'Alternative rock', Christian: 'Christian worship',
+  Reggae: 'Reggae classics', Salsa: 'Salsa hits', 'Films/Games': 'Film scores', 'Soul & Funk': 'Soul funk',
+  'African Music': 'Afrobeats', 'Asian Music': 'Asian pop', 'Brazilian Music': 'MPB', 'Indian Music': 'Bollywood',
+  Kids: 'Nursery rhymes', Cumbia: 'Cumbias', 'Latin Music': 'Latin hits',
+};
+
+/** The genre buttons, in order. Any other genre can still be typed. */
+export const GENRE_BUTTONS: string[] = [
+  ...QQ_GENRES.filter((g) => g.en !== 'K-pop').map(genreLabel),
+  'Pop', 'Rap/Hip Hop', 'Rock', 'Dance', 'R&B', 'Alternative', 'Electro', 'Folk', 'Country', 'Classical', 'Films/Games', 'Metal',
+];
+
+/** The playlist search for a genre as typed or tapped: "indie" and "Alternative" both give "Alternative rock". */
+export function playlistWords(input: string, list: DzGenre[]): string {
+  const g = matchGenre(input, list);
+  return g ? PLAYLIST_WORDS[g.name] ?? g.name : input;
+}
+
 export interface GenreArtists {
-  /** How the artists were found: a Deezer genre, or playlists whose title matches. */
-  via: { kind: 'genre'; name: string } | { kind: 'playlists'; count: number };
+  /** How the artists were found: a genre of QQ Music, or playlists that match. */
+  via: { kind: 'genre'; name: string; source: Source } | { kind: 'playlists'; count: number; source: Source };
   artists: DzArtist[];
 }
+
+/** The Western genre of QQ Music's a typed genre names ("hip hop", "爵士"), if any. */
+export function matchWesternGenre(input: string): QqGenre | undefined {
+  const g = matchGenre(input, WESTERN_GENRES.map((w, id) => ({ id, name: w.en })));
+  return g && WESTERN_GENRES[g.id];
+}
+
+export type Source = 'Deezer' | 'QQ Music';
 
 /** The most popular artists of a genre, best first. */
 export function artistsForGenre(input: string): Promise<GenreArtists> {
   return cached(`ga:${key(input)}`, async () => {
-    const g = matchGenre(input, await genres());
-    if (g) {
-      const r = await jsonp<{ data: DzArtist[] }>(`/genre/${g.id}/artists`);
-      return { via: { kind: 'genre', name: g.name }, artists: r.data };
-    }
-    // Free-text genres (shoegaze, city pop…): count who appears most in the top matching playlists.
-    const pls = (await jsonp<{ data: { id: number; nb_tracks: number }[] }>('/search/playlist', { q: input, limit: 6 })).data
-      .filter((p) => p.nb_tracks >= 10)
-      .slice(0, 4);
-    const lists = await Promise.allSettled(pls.map((p) => jsonp<{ data: DzTrack[] }>(`/playlist/${p.id}/tracks`, { limit: 100 })));
-    const tally = new Map<number, { name: string; n: number; first: number }>();
-    let order = 0;
-    for (const l of lists) {
-      if (l.status !== 'fulfilled') continue;
-      for (const t of l.value.data) {
-        const a = tally.get(t.artist.id) ?? { name: t.artist.name, n: 0, first: order++ };
-        a.n++;
-        tally.set(t.artist.id, a);
+    const known = matchQqGenre(input) ?? matchWesternGenre(input);
+    if (known) {
+      try {
+        const { singers, playlists } = await qqGenreSingers(known);
+        if (singers.length) {
+          return {
+            via: playlists ? { kind: 'playlists', count: playlists, source: 'QQ Music' } : { kind: 'genre', name: genreLabel(known), source: 'QQ Music' },
+            artists: singers.map(fromQqSinger),
+          };
+        }
+      } catch {
+        /* QQ Music down: Deezer playlists by that name */
       }
     }
-    const top = [...tally.entries()].sort((a, b) => b[1].n - a[1].n || a[1].first - b[1].first).slice(0, 24);
-    // Pictures come with the full artist record.
-    const full = await Promise.allSettled(top.map(([id]) => artist(id)));
-    const artists = full.flatMap((r, i) => (r.status === 'fulfilled' ? [r.value] : [{ id: top[i][0], name: top[i][1].name }]));
-    return { via: { kind: 'playlists', count: pls.length }, artists };
+    // Everything else (Metal, shoegaze, city pop…): who appears in the most of the top matching playlists.
+    const words = known?.en ?? playlistWords(input, await genres().catch(() => []));
+    const pls = (await deezer<{ data: { id: number; nb_tracks: number }[] }>('/search/playlist', { q: words, limit: 12 })).data
+      .filter((p) => p.nb_tracks >= 10)
+      .slice(0, 6);
+    const lists = await Promise.allSettled(pls.map((p) => deezer<{ data: DzTrack[] }>(`/playlist/${p.id}/tracks`, { limit: 100 })));
+    if (pls.length && lists.every((l) => l.status === 'rejected')) throw (lists[0] as PromiseRejectedResult).reason;
+    const artists = rankAcross(lists.flatMap((l) => (l.status === 'fulfilled' ? [l.value.data.map((t) => t.artist)] : [])))
+      .filter((a) => !/^(various artists|multi-interprètes)$/i.test(a.name))
+      .slice(0, 24)
+      .map(({ id, name, picture_medium }) => ({ id, name, picture_medium }));
+    return { via: { kind: 'playlists', count: pls.length, source: 'Deezer' }, artists };
   });
 }
 
 // ---------- artists ----------
 export function artist(id: number): Promise<DzArtist> {
-  return cached(`a:${id}`, () => jsonp<DzArtist>(`/artist/${id}`));
+  if (id < 0) return qqArtist(-id);
+  return cached(`a:${id}`, () => deezer<DzArtist>(`/artist/${id}`));
 }
 
 export function searchArtists(name: string, limit = 6): Promise<DzArtist[]> {
-  return cached(`sa:${key(name)}:${limit}`, async () => (await jsonp<{ data: DzArtist[] }>('/search/artist', { q: name, limit })).data);
+  return cached(`sa:${key(name)}:${limit}`, async () => (await deezer<{ data: DzArtist[] }>('/search/artist', { q: name, limit })).data);
+}
+
+/**
+ * Singers matching a typed name, from QQ Music and Deezer together, QQ Music's answer first.
+ * Either source may be down.
+ */
+export function searchSingers(name: string, limit = 8): Promise<DzArtist[]> {
+  return cached(`ss:${key(name)}:${limit}`, async () => {
+    const [dz, qq] = await Promise.allSettled([searchArtists(name, limit), qqSingers(name)]);
+    if (dz.status === 'rejected' && qq.status === 'rejected') throw dz.reason;
+    return mergeSingers(dz.status === 'fulfilled' ? dz.value : [], qq.status === 'fulfilled' ? qq.value : []).slice(0, limit);
+  });
+}
+
+/**
+ * One list of singers, each once: QQ Music's best answer (周杰伦 for "Jay Chou") and any other
+ * Chinese ones, then Deezer's, then QQ Music's long shots (tribute bands, near names).
+ */
+export function mergeSingers(dz: DzArtist[], qq: DzArtist[]): DzArtist[] {
+  const lead = qq.filter((a, i) => i === 0 || isChinese(a.name));
+  const seen = new Set<string>();
+  return [...lead, ...dz, ...qq].filter((a) => {
+    const k = key(simplify(a.name)) || String(a.id);
+    // Two singers on the same service can share a name; the same name on both is one person.
+    const other = `${a.id < 0 ? 'dz' : 'qq'}:${k}`;
+    if (seen.has(other) || seen.has(`id:${a.id}`)) return false;
+    seen.add(`${a.id < 0 ? 'qq' : 'dz'}:${k}`).add(`id:${a.id}`);
+    return true;
+  });
 }
 
 /** The artist Deezer knows by this name (exact match preferred, then the most-followed result). */
@@ -198,42 +255,167 @@ export function dedupeSongs(tracks: DzTrack[]): DzTrack[] {
 /** Deezer's own ranking of an artist's songs (plays by Deezer listeners), one version each. */
 function deezerTop(artistId: number): Promise<DzTrack[]> {
   return cached(`dztop:${artistId}`, async () => {
-    const r = await jsonp<{ data: DzTrack[] }>(`/artist/${artistId}/top`, { limit: 100 });
+    const r = await deezer<{ data: DzTrack[] }>(`/artist/${artistId}/top`, { limit: 100 });
     return dedupeSongs(r.data);
   });
 }
 
 /**
  * An artist's most popular songs, one version each, most popular first (up to 100).
- * The order comes from Apple's iTunes Search (no key), asked in the store where the singer
- * is most listened to; each song is matched to Deezer for its cover, album and length, or
+ * QQ Music's songs and order come first. For singers it doesn't have, and when it can't
+ * be reached, the order comes from Apple's iTunes Search (no key), asked in the store where the
+ * singer is most listened to; each song is matched to Deezer for its cover, album and length, or
  * kept with Apple's details when Deezer has no match. Deezer's own ranking fills in after,
  * and is the whole answer when iTunes can't be reached or doesn't know the singer.
  */
 export function topSongs(artistId: number, artistName: string): Promise<DzTrack[]> {
   return cached(`top:${artistId}`, async () => {
-    const dz = await deezerTop(artistId);
-    let ranked: ItTrack[] = [];
-    let it: { artistId: number; artistName: string } | undefined;
-    try {
-      it = await itunesArtist(artistName);
-      const store = storeFor([artistName, it?.artistName ?? '', ...dz.slice(0, 10).map((t) => t.title)].join(' '));
-      ranked = await itunesTop(artistName, store, it?.artistId);
-    } catch {
-      /* iTunes down: Deezer's order */
+    if (artistId < 0) {
+      try {
+        const songs = await qqSongs(-artistId, [artistName]);
+        if (songs.length) return songs;
+      } catch {
+        /* QQ Music down: the same singer on Deezer and Apple */
+      }
+      const twin = (await searchArtists(artistName).catch(() => [])).find((a) => key(simplify(a.name)) === key(simplify(artistName)));
+      return deezerAndApple(twin?.id ?? 0, artistName);
     }
-    if (!ranked.length) return dz;
+    return deezerAndApple(artistId, artistName);
+  });
+}
 
-    const byKey = new Map(dz.map((t) => [songKey(t.title), t]));
-    const matched = await mapLimit(ranked.slice(0, ITUNES_MATCH), 6, async (it) => {
-      const dzHit = byKey.get(songKey(it.trackName)) ?? (await findArtistSong(it.trackName, artistId, artistName));
-      return dzHit ?? fromItunes(it);
-    });
-    // Every name this singer goes by, so their songs are found in the library under either.
-    const names = [...new Set([artistName, it?.artistName].filter((n): n is string => !!n))];
-    return dedupeSongs([...matched.filter((t): t is DzTrack => !!t), ...dz])
-      .slice(0, 100)
-      .map((t) => (t.artist.id === artistId || t.id < 0 ? { ...t, aka: names.filter((n) => n !== t.artist.name) } : t));
+/** Top songs of a Deezer artist, or of a singer Deezer doesn't have (id 0). */
+async function deezerAndApple(artistId: number, artistName: string): Promise<DzTrack[]> {
+  const dz = artistId ? await deezerTop(artistId) : [];
+  let ranked: ItTrack[] = [];
+  let it: { artistId: number; artistName: string } | undefined;
+  const titles = dz.slice(0, 10).map((t) => t.title);
+  let store = storeFor([artistName, ...titles].join(' '));
+  try {
+    it = await itunesArtist(artistName);
+    store = storeFor([artistName, it?.artistName ?? '', ...titles].join(' '));
+  } catch {
+    /* iTunes down */
+  }
+  if (artistId) {
+    const names = [artistName, it?.artistName].filter((n): n is string => !!n);
+    const qq = await qqSongsByName(names, store === 'TW' ? undefined : dz).catch(() => []);
+    if (qq.length) return qq;
+  }
+  try {
+    ranked = await itunesTop(artistName, store, it?.artistId);
+  } catch {
+    /* iTunes down: Deezer's order */
+  }
+  if (!ranked.length) return dz;
+
+  const byKey = new Map(dz.map((t) => [songKey(t.title), t]));
+  const matched = await mapLimit(ranked.slice(0, ITUNES_MATCH), 6, async (it) => {
+    const dzHit = byKey.get(songKey(it.trackName)) ?? (artistId ? await findArtistSong(it.trackName, artistId, artistName) : undefined);
+    return dzHit ?? fromItunes(it);
+  });
+  // Every name this singer goes by, so their songs are found in the library under either.
+  const names = [...new Set([artistName, it?.artistName].filter((n): n is string => !!n))];
+  return dedupeSongs([...matched.filter((t): t is DzTrack => !!t), ...dz])
+    .slice(0, 100)
+    .map((t) => (t.artist.id === artistId || t.id < 0 ? { ...t, aka: names.filter((n) => n !== t.artist.name) } : t));
+}
+
+// ---------- QQ Music ----------
+/** QQ Music songs are numbered below this, so they never clash with Deezer (> 0) or Apple (small negative) ids. */
+const QQ_SONG_BASE = 1e12;
+
+/** Has Chinese characters and no kana or Hangul. */
+function isChinese(s: string): boolean {
+  return /[\u4e00-\u9fff]/.test(s) && !/[\u3040-\u30ff\uac00-\ud7af]/.test(s);
+}
+
+const qqSeen = new Map<number, DzArtist>();
+
+function fromQqSinger(s: QqSinger): DzArtist {
+  const a = { id: -s.id, name: s.name, picture_medium: s.picture, picture_big: s.picture };
+  qqSeen.set(s.id, a);
+  return a;
+}
+
+function qqSingers(name: string): Promise<DzArtist[]> {
+  return cached(`qs:${key(name)}`, async () => (await qqSearchSingers(name)).map(fromQqSinger));
+}
+
+function qqTop(singerId: number) {
+  return cached(`qt:${singerId}`, () => qqTopSongs(singerId));
+}
+
+async function qqArtist(singerId: number): Promise<DzArtist> {
+  const seen = qqSeen.get(singerId);
+  if (seen) return seen;
+  const { singer } = await qqTop(singerId);
+  if (!singer) throw new Error('Singer not found');
+  return fromQqSinger(singer);
+}
+
+/** Every name in a QQ Music credit, so a library tagged with any of them matches: "G.E.M. 邓紫棋" is also "G.E.M." and "邓紫棋". */
+export function namesIn(name: string): string[] {
+  const han = name.match(/[\u4e00-\u9fff]+(?:[·\s]*[\u4e00-\u9fff]+)*/g) ?? [];
+  const latin = name.match(/[A-Za-z][A-Za-z0-9.'’ &-]*/g) ?? [];
+  const parts = [...han, ...latin].map((p) => p.trim()).filter((p) => p.length > 1);
+  return [...new Set([name, ...parts])];
+}
+
+/** A QQ Music singer's songs: studio versions, one each, most popular first. */
+async function qqSongs(singerId: number, alsoKnownAs: string[]): Promise<DzTrack[]> {
+  const { singer, foreignName, songs } = await qqTop(singerId);
+  if (!singer) return [];
+  const names = [...new Set([...namesIn(singer.name), ...alsoKnownAs, ...(foreignName ? [foreignName] : [])])].filter((n) => n !== singer.name);
+  return studioSongs(songs).map((s) => ({ ...fromQqSong(s), aka: names }));
+}
+
+export function fromQqSong(s: QqSong): DzTrack {
+  return {
+    id: -(QQ_SONG_BASE + s.id),
+    title: s.title,
+    duration: s.duration,
+    artist: { id: -s.singer.id, name: s.singer.name },
+    album: { id: 0, title: s.album, cover_medium: s.cover },
+  };
+}
+
+/**
+ * The songs of a singer known by these names elsewhere, if QQ Music has them. A Chinese singer
+ * is told by name. Anyone else must share a song title with `known` (their songs on Deezer),
+ * since unrelated acts can go by one name; Chinese titles are often translated on Deezer, so
+ * that check can't be used for Chinese singers.
+ */
+async function qqSongsByName(names: string[], known?: DzTrack[]): Promise<DzTrack[]> {
+  const unique = [...new Set(names)].sort((a, b) => Number(isChinese(b)) - Number(isChinese(a)));
+  for (const n of unique) {
+    const hits = await qqSingers(n);
+    if (known) {
+      const titles = new Set(known.map((t) => songKey(t.title)));
+      for (const h of hits.slice(0, 2)) {
+        const songs = await qqSongs(-h.id, names);
+        if (songs.some((t) => titles.has(songKey(t.title)))) return songs;
+      }
+      continue;
+    }
+    // A Chinese name must match; for "Eason Chan" trust the first Chinese singer QQ Music offers.
+    const chinese = hits.filter((a) => isChinese(a.name));
+    const want = key(simplify(n));
+    const hit = isChinese(n) ? chinese.find((a) => namesIn(a.name).some((x) => key(simplify(x)) === want)) : chinese[0];
+    if (hit) return qqSongs(-hit.id, names);
+  }
+  return [];
+}
+
+/** Drop live cuts, backing tracks and DJ remixes, and keep the first of "空空" / "空空 - 健康版". */
+export function studioSongs<T extends Pick<QqSong, 'title'>>(songs: T[]): T[] {
+  const seen = new Set<string>();
+  return songs.filter((s) => {
+    if (NOT_THE_SONG.test(s.title) || /[([（【-][^)\]）】]*(?:\bdj\b|DJ|remix|片段|翻自|试听|纯音乐)/i.test(s.title)) return false;
+    const k = songKey(s.title.replace(/\s*(?:[(（]|-\s*)[^()（）]*版\s*[)）]?$/, ''));
+    if (!k || seen.has(k)) return false;
+    seen.add(k);
+    return true;
   });
 }
 
@@ -242,7 +424,7 @@ const ITUNES = 'https://itunes.apple.com/search';
 /** How many iTunes songs to look up on Deezer; the rest of the list is Deezer's own order. */
 const ITUNES_MATCH = 40;
 
-interface ItTrack {
+export interface ItTrack {
   trackId: number;
   trackName: string;
   artistId: number;
@@ -306,7 +488,7 @@ export function mainArtistSongs<T extends { artistId: number; trackName: string 
 }
 
 /** A song Deezer doesn't have, shown with Apple's details. Negative id so it never clashes with a Deezer id. */
-function fromItunes(t: ItTrack): DzTrack {
+export function fromItunes(t: ItTrack): DzTrack {
   return {
     id: -t.trackId,
     title: t.trackName,
@@ -319,7 +501,7 @@ function fromItunes(t: ItTrack): DzTrack {
 /** A Deezer track of this title by this artist (lead or credited), or nothing. */
 async function findArtistSong(title: string, artistId: number, artistName: string): Promise<DzTrack | undefined> {
   return cached(`fas:${artistId}|${key(title)}`, async () => {
-    const r = await jsonp<{ data: DzTrack[] }>('/search', { q: `artist:"${artistName}" track:"${title}"`, limit: 10 });
+    const r = await deezer<{ data: DzTrack[] }>('/search', { q: `artist:"${artistName}" track:"${title}"`, limit: 10 });
     const k = songKey(title);
     const mine = r.data.filter((t) => t.artist.id === artistId);
     return mine.find((t) => songKey(t.title) === k);
@@ -344,21 +526,21 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (x: T) => Promise<R
 }
 
 export function artistAlbums(artistId: number): Promise<DzAlbum[]> {
-  return cached(`al:${artistId}`, async () => (await jsonp<{ data: DzAlbum[] }>(`/artist/${artistId}/albums`, { limit: 50 })).data);
+  return cached(`al:${artistId}`, async () => (await deezer<{ data: DzAlbum[] }>(`/artist/${artistId}/albums`, { limit: 50 })).data);
 }
 
 // ---------- songs ----------
 export function findSong(title: string, artistName: string): Promise<DzTrack | undefined> {
   return cached(`fs:${key(title)}|${key(artistName)}`, async () => {
-    const strict = await jsonp<{ data: DzTrack[] }>('/search', { q: `artist:"${artistName}" track:"${title}"`, limit: 5 });
+    const strict = await deezer<{ data: DzTrack[] }>('/search', { q: `artist:"${artistName}" track:"${title}"`, limit: 5 });
     if (strict.data.length) return strict.data[0];
-    const loose = await jsonp<{ data: DzTrack[] }>('/search', { q: `${artistName} ${title}`, limit: 5 });
+    const loose = await deezer<{ data: DzTrack[] }>('/search', { q: `${artistName} ${title}`, limit: 5 });
     return loose.data[0];
   });
 }
 
 export function album(id: number): Promise<DzAlbum> {
-  return cached(`album:${id}`, () => jsonp<DzAlbum>(`/album/${id}`));
+  return cached(`album:${id}`, () => deezer<DzAlbum>(`/album/${id}`));
 }
 
 // ---------- Wikipedia ----------

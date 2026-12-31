@@ -75,6 +75,13 @@ export function toggleDraft(song: MadeSong) {
   set({ draft: has ? state.draft.filter((s) => s.id !== song.id) : [...state.draft, song] });
 }
 
+/** Put several songs in the draft at once, or take them out. */
+export function setInDraft(songs: MadeSong[], on: boolean) {
+  const ids = new Set(songs.map((s) => s.id));
+  const have = new Set(state.draft.map((s) => s.id));
+  set({ draft: on ? [...state.draft, ...songs.filter((s) => !have.has(s.id))] : state.draft.filter((s) => !ids.has(s.id)) });
+}
+
 export function removeFromDraft(id: number) {
   set({ draft: state.draft.filter((s) => s.id !== id) });
 }

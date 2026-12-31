@@ -69,6 +69,9 @@
 /* song picking */
 .dc-pick .dc-check { width: 36px; height: 36px; flex-shrink: 0; display: grid; place-items: center; border-radius: 18px; border: 1.5px solid var(--line); color: var(--muted); margin-right: 8px; font-weight: 700; }
 .dc-pick.on .dc-check { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+/* album names differ at the end (Original Soundtrack, Season 2…), so show them whole */
+.dc-album .row-title { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }
+.row.dc-album { height: auto; padding-top: 8px; padding-bottom: 8px; }
 .dc-pick.fresh { animation: dc-fresh 1.2s ease-out; }
 @keyframes dc-fresh { from { background: color-mix(in srgb, var(--accent) 22%, transparent); } to { background: transparent; } }
 

@@ -6,13 +6,15 @@ import {
   type ChartEntry, type Move,
 } from '../lib/billboard';
 import {
-  album as loadAlbum, artistsForGenre, compactNumber, findArtist, findSong, genres, searchArtists, topSongs, wikiSummary,
+  album as loadAlbum, artistsForGenre, compactNumber, findArtist, findSong, GENRE_BUTTONS, matchQqGenre, searchSingers, topSongs, wikiSummary,
   artist as loadArtist, type DzArtist, type DzTrack,
 } from '../lib/musicInfo';
 import {
   clearDraft, deleteList, linkPlaylist, listAsText, moveInDraft, removeFromDraft, removeFromList, renameList, saveDraft,
-  setDraftGenre, toggleDraft, useMade, type MadeSong,
+  setDraftGenre, setInDraft, toggleDraft, useMade, type MadeSong,
 } from '../lib/madeLists';
+import { albumSongs, searchAlbums, searchSoundtracks, type WebAlbum } from '../lib/albums';
+import { genreLabel } from '../lib/qqMusic';
 import { createLinkedPlaylist } from '../lib/actions';
 import { findInLibrary, indexLibrary } from '../lib/songMatch';
 import type { Track } from '../lib/library';
@@ -66,10 +68,10 @@ function Loading({ what }: { what?: string }) {
   return <div className="dc-state"><span className="spinner" />{what ?? tr('Loading…', '载入中…')}</div>;
 }
 
-function Failed({ retry, msg }: { retry: () => void; msg?: string }) {
+function Failed({ retry, msg, title }: { retry: () => void; msg?: string; title?: string }) {
   return (
     <div className="dc-state col">
-      <span>{tr("Couldn't load this. Check the connection.", '载入失败，请检查网络。')}</span>
+      <span>{title ?? tr("Couldn't load this. Check the connection.", '载入失败，请检查网络。')}</span>
       {msg && <span className="muted small">{msg}</span>}
       <button className="pill" onClick={retry}>{tr('Try again', '重试')}</button>
     </div>
@@ -453,14 +455,15 @@ export function WebArtistScreen({ artist: name, id }: { artist: string; id?: num
   );
 }
 
-function SongPick({ t, n, on, fresh }: { t: DzTrack; n?: number; on: boolean; fresh?: boolean }) {
+/** `inAlbum`: on an album's own page, where the cover and album name would repeat on every row. */
+function SongPick({ t, n, on, fresh, inAlbum }: { t: DzTrack; n?: number; on: boolean; fresh?: boolean; inAlbum?: boolean }) {
   return (
     <button className={`row dc-pick ${on ? 'on' : ''} ${fresh ? 'fresh' : ''}`} aria-pressed={on} onClick={() => toggleDraft(toMade(t))}>
       {n != null && <span className="row-num">{n}</span>}
-      <WebCover url={t.album.cover_medium} label={t.album.title} className="row-cover" />
+      {!inAlbum && <WebCover url={t.album.cover_medium} label={t.album.title} className="row-cover" />}
       <div className="row-text">
         <div className="row-title">{t.title}</div>
-        <div className="row-sub">{t.album.title} · {formatTime(t.duration)}</div>
+        <div className="row-sub">{[inAlbum ? t.artist.name : t.album.title, t.duration > 0 && formatTime(t.duration)].filter(Boolean).join(' · ')}</div>
       </div>
       <span className="dc-check" aria-hidden="true">{on ? '✓' : <Icon.Plus size={18} />}</span>
     </button>
@@ -475,7 +478,7 @@ export function MakerScreen() {
   const made = useMade();
   const [input, setInput] = useState(made.draftGenre);
   const genre = made.draftGenre;
-  const list = useAsync(() => genres(), []);
+  const picked = matchQqGenre(genre);
   const found = useAsync(async () => (genre ? artistsForGenre(genre) : null), [genre]);
   const [q, setQState] = useState(lastSingerQuery);
   const [sq, setSq] = useState(lastSingerQuery);
@@ -483,7 +486,7 @@ export function MakerScreen() {
     lastSingerQuery = v;
     setQState(v);
   };
-  const singers = useAsync(async () => (sq.trim() ? searchArtists(sq.trim(), 8) : []), [sq]);
+  const singers = useAsync(async () => (sq.trim() ? searchSingers(sq.trim()) : []), [sq]);
   const submit = (g: string) => {
     const v = g.trim();
     setInput(v);
@@ -498,7 +501,7 @@ export function MakerScreen() {
         <Icon.Search size={18} />
         <input
           type="search"
-          placeholder={tr('Type a genre: rock, k-pop, shoegaze…', '输入曲风：摇滚、K-pop、city pop…')}
+          placeholder={tr('Type a genre: rock, 粤语, shoegaze…', '输入曲风：摇滚、粤语、city pop…')}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           enterKeyHint="search"
@@ -509,25 +512,23 @@ export function MakerScreen() {
         />
         {input && <button type="button" className="icon-btn dim" aria-label={tr('Clear', '清除')} onClick={() => setInput('')}><Icon.Close size={16} /></button>}
       </form>
-      {list.data && (
-        <div className="segmented dc-wrap">
-          {list.data.map((g) => <button key={g.id} className={genre === g.name ? 'on' : ''} onClick={() => submit(g.name)}>{g.name}</button>)}
-        </div>
-      )}
+      <div className="segmented dc-wrap">
+        {GENRE_BUTTONS.map((g) => <button key={g} className={genre === g || (!!picked && genreLabel(picked) === g) ? 'on' : ''} onClick={() => submit(g)}>{g}</button>)}
+      </div>
 
       {genre && (
         <>
           <Title>{tr(`2 · Popular singers in ${genre}`, `2 · ${genre} 的热门歌手`)}</Title>
-          {found.loading && !found.data ? <Loading what={tr('Finding singers…', '正在找歌手…')} /> : found.error ? <Failed retry={found.retry} msg={found.error} /> : found.data && (
+          {found.loading ? <Loading what={tr('Finding singers…', '正在找歌手…')} /> : found.error ? <Failed retry={found.retry} msg={found.error} /> : found.data && (
             <>
               <p className="muted small dc-pad">
                 {found.data.via.kind === 'genre'
-                  ? tr(`Most played ${found.data.via.name} artists on Deezer right now.`, `Deezer 上 ${found.data.via.name} 目前最热门的歌手。`)
-                  : tr(`Who shows up most in the top “${genre}” playlists.`, `在“${genre}”热门歌单里出现最多的歌手。`)}
+                  ? tr(`Most played ${found.data.via.name} artists on ${found.data.via.source} right now.`, `${found.data.via.source} 上 ${found.data.via.name} 目前最热门的歌手。`)
+                  : tr(`Who shows up most in the top “${genre}” playlists on ${found.data.via.source}.`, `在 ${found.data.via.source} 的“${genre}”热门歌单里出现最多的歌手。`)}
               </p>
               {found.data.artists.length ? (
                 <div className="dc-grid">
-                  {found.data.artists.map((a) => <ArtistTile key={a.id} a={a} onClick={() => push({ name: 'makerArtist', id: a.id, artist: a.name })} count={made.draft.filter((s) => s.artist === a.name).length} />)}
+                  {found.data.artists.map((a) => <ArtistTile key={a.id} a={a} onClick={() => push({ name: 'makerArtist', id: a.id, artist: a.name })} count={made.draft.filter((s) => s.artist === a.name || s.aka?.includes(a.name)).length} />)}
                 </div>
               ) : <p className="muted pad center">{tr('No singers found for that genre. Try another word.', '没找到这个曲风的歌手，换个词试试。')}</p>}
             </>
@@ -566,6 +567,128 @@ export function MakerScreen() {
           {singers.data?.length === 0 && <p className="muted pad center">{tr(`No singer called “${sq}”.`, `没找到“${sq}”。`)}</p>}
         </div>
       ))}
+      <AlbumFinder />
+      <DraftBar />
+    </div>
+  );
+}
+
+let lastAlbumQuery = '';
+
+/** Find albums by show, game or album name; soundtracks missing elsewhere come from MusicBrainz. */
+function AlbumFinder() {
+  const [q, setQ] = useState(lastAlbumQuery);
+  const [asked, setAsked] = useState(lastAlbumQuery);
+  const submit = () => {
+    lastAlbumQuery = q.trim();
+    setAsked(q.trim());
+    (document.activeElement as HTMLElement)?.blur();
+  };
+  return (
+    <>
+      <Title>{tr('Or find an album, show or game', '或者找专辑、剧集、游戏')}</Title>
+      <form className="search-box" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        <Icon.Search size={18} />
+        <input
+          type="search"
+          placeholder={tr('Zelda, 甄嬛传, Attack on Titan…', '塞尔达传说、甄嬛传、进击的巨人…')}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          enterKeyHint="search"
+          autoCorrect="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          aria-label={tr('Album, show or game', '专辑、剧集或游戏')}
+        />
+        <button type="submit" className="text-btn">{tr('Find', '查找')}</button>
+      </form>
+      {asked && <AlbumResults key={asked} q={asked} />}
+    </>
+  );
+}
+
+function AlbumResults({ q }: { q: string }) {
+  const r = useAsync(() => searchAlbums(q), [q]);
+  const [more, setMore] = useState(false);
+  if (r.loading) return <Loading what={tr('Finding albums…', '正在找专辑…')} />;
+  const soundtracks = more || !r.data?.found;
+  return (
+    <>
+      {soundtracks && <Soundtracks q={q} />}
+      {r.error ? <Failed retry={r.retry} /> : !!r.data?.albums.length && (
+        <>
+          {soundtracks && <p className="muted small dc-pad">{tr('Other albums', '其他专辑')}</p>}
+          <div className="list">{r.data.albums.map((a) => <AlbumRow key={a.source + a.id} a={a} />)}</div>
+        </>
+      )}
+      {!soundtracks && (
+        <div className="dc-pad dc-actions" style={{ paddingTop: 12 }}>
+          <button className="pill" onClick={() => setMore(true)}>{tr('Look for soundtracks on MusicBrainz', '在 MusicBrainz 找原声')}</button>
+        </div>
+      )}
+    </>
+  );
+}
+
+function Soundtracks({ q }: { q: string }) {
+  const r = useAsync(() => searchSoundtracks(q), [q]);
+  if (r.loading) return <Loading what={tr('Looking for soundtracks on MusicBrainz…', '正在 MusicBrainz 找原声…')} />;
+  if (r.error) return <Failed retry={r.retry} title={/busy/.test(r.error) ? tr('MusicBrainz is busy right now. Try again in a moment, or search the Chinese name.', 'MusicBrainz 正忙，请稍后再试，或用中文名搜索。') : undefined} />;
+  if (!r.data?.length) return <p className="muted small dc-pad">{tr(`No soundtrack called “${q}” on MusicBrainz.`, `MusicBrainz 上没有“${q}”的原声。`)}</p>;
+  return (
+    <>
+      <p className="muted small dc-pad">{tr('Soundtracks', '原声')}</p>
+      <div className="list">{r.data.map((a) => <AlbumRow key={a.id} a={a} />)}</div>
+    </>
+  );
+}
+
+function albumFacts(a: WebAlbum): string {
+  return [a.artist, a.year, a.tracks != null && tr(`${a.tracks} song${a.tracks === 1 ? '' : 's'}`, `${a.tracks} 首`), a.source].filter(Boolean).join(' · ');
+}
+
+function AlbumRow({ a }: { a: WebAlbum }) {
+  const { push } = useShell();
+  return (
+    <button className="row dc-album" onClick={() => push({ name: 'makerAlbum', album: a })}>
+      <WebCover url={a.cover} label={a.title} className="row-cover" />
+      <div className="row-text">
+        <div className="row-title">{a.title}</div>
+        <div className="row-sub">{albumFacts(a)}</div>
+      </div>
+      <Icon.ChevronRight size={18} className="muted" />
+    </button>
+  );
+}
+
+export function MakerAlbumScreen({ album: a }: { album: WebAlbum }) {
+  const made = useMade();
+  const songs = useAsync(() => albumSongs(a), [a.source, a.id]);
+  const draftIds = new Set(made.draft.map((s) => s.id));
+  const all = songs.data ?? [];
+  const allAdded = all.length > 0 && all.every((t) => draftIds.has(t.id));
+  return (
+    <div className="screen dc-has-bar">
+      <Header title={a.title} />
+      <div className="dc-artist-head">
+        <WebCover url={a.cover} label={a.title} className="dc-artist-sm" />
+        <div>
+          <b>{a.title}</b>
+          <div className="muted small">{albumFacts({ ...a, tracks: all.length || a.tracks })}</div>
+        </div>
+      </div>
+      {songs.loading && !songs.data ? <Loading what={tr('Loading songs…', '正在读取歌曲…')} /> : songs.error ? <Failed retry={songs.retry} title={/busy/.test(songs.error) ? tr('MusicBrainz is busy right now. Try again in a moment.', 'MusicBrainz 正忙，请稍后再试。') : undefined} /> : !all.length ? (
+        <p className="muted pad center">{tr('No song list for this album.', '这张专辑没有曲目。')}</p>
+      ) : (
+        <>
+          <div className="dc-pad dc-actions">
+            <button className="pill" onClick={() => setInDraft(all.map(toMade), !allAdded)}>
+              {allAdded ? tr(`Remove all ${all.length}`, `移除全部 ${all.length} 首`) : <><Icon.Plus size={18} />{tr(`Add all ${all.length}`, `全部加入（${all.length} 首）`)}</>}
+            </button>
+          </div>
+          <div className="list">{all.map((t, i) => <SongPick key={t.id} t={t} n={i + 1} on={draftIds.has(t.id)} inAlbum />)}</div>
+        </>
+      )}
       <DraftBar />
     </div>
   );
